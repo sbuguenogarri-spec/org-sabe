@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="org.BASE">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#001a4d"/>
+      <stop offset="1" stop-color="#003d99"/>
+    </linearGradient>
+    <linearGradient id="dot" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff0000"/>
+      <stop offset="0.2" stop-color="#ff7f00"/>
+      <stop offset="0.4" stop-color="#ffff00"/>
+      <stop offset="0.6" stop-color="#00aa00"/>
+      <stop offset="0.8" stop-color="#0066cc"/>
+      <stop offset="1" stop-color="#7f00ff"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
+  <text x="7" y="42" fill="#ffffff" font-family="Arial, sans-serif" font-size="28" font-weight="700">org</text>
+  <circle cx="53" cy="37" r="5" fill="url(#dot)"/>
+</svg>
