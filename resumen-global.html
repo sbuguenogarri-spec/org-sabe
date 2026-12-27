@@ -26,7 +26,7 @@
     .container { padding: 24px 32px; max-width: 1400px; margin: 0 auto; width: 100%; }
     .page-title { font-size: 26px; font-weight: 700; color: #001a4d; margin-bottom: 4px; }
     .page-subtitle { font-size: 13px; color: #0066cc; margin-bottom: 24px; }
-    .summary-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+    .summary-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; gap: 16px; margin-bottom: 24px; }
     .sum-card { background: white; border-radius: 16px; padding: 18px 20px; box-shadow: 0 4px 16px rgba(0,26,77,0.08); border-top: 4px solid #003d99; transition: transform 0.3s ease, box-shadow 0.3s ease; }
     .sum-card.green { border-top-color: #22c55e; }
     .sum-card.red { border-top-color: #ef4444; }
@@ -292,6 +292,7 @@
       </div>
     </div>
   </div>
+  </div>
   <div class="table-section" id="cashFlowSection">
     <div style="padding:24px;display:flex;flex-direction:column;gap:16px;">
       <div class="sk-card"><div class="sk sk-title"></div><div class="sk sk-line"></div><div class="sk sk-line sk-short"></div><div class="sk sk-line"></div><div class="sk sk-line sk-short"></div><div class="sk sk-line"></div></div>
@@ -344,6 +345,9 @@
   let comidaViajesIncluido = {};
   let debtCategories = [];
   let allDebtsWithInstallments = [];
+  let debtDataLoaded = false;
+  let ufRefreshPromise = null;
+  let ufRefreshHandlerAttached = false;
   let arrSubcats = [];
 
   function generateMonths() {
@@ -435,7 +439,7 @@
   async function init() {
     document.getElementById('card-var-date').value = localDateString();
     document.getElementById('quickExpenseForm').addEventListener('submit', saveVarFromCard);
-    try { await loadConfig(); } catch(e) { console.warn(e); }
+    loadConfig();
     loadFixedCategories();
     loadArrSubcats();
     try { await loadAll(); } catch(e) { console.warn(e); }
@@ -456,7 +460,8 @@
       console.error('Error cargando configuración:', error);
       rgToast('No se pudo cargar la configuración de UF', false);
     }
-    document.getElementById('card-uf').textContent = formatNum(ufValue);
+    const ufCard = document.getElementById('card-uf');
+    if (ufCard) ufCard.textContent = formatNum(ufValue);
   }
 
   // Cache TTL de 3 minutos para datos de resumen
@@ -486,99 +491,114 @@
     } catch(e) {}
   }
 
+  function updateMonthDebtTotals(month) {
+    const data = allData[month];
+    if (!data) return;
+    const [year, monthNumber] = month.split('-').map(Number);
+    const monthDate = new Date(year, monthNumber - 1, 1);
+    debtCategories.forEach(cat => {
+      let total = 0;
+      allDebtsWithInstallments.filter(debt => debt.category_id === cat.id).forEach(debt => {
+        const startDate = new Date(debt.start_date);
+        const diff = (monthDate.getFullYear() - startDate.getFullYear()) * 12 + monthDate.getMonth() - startDate.getMonth();
+        if (diff >= 0 && diff < debt.num_installments) {
+          const installment = (debt.installments || []).find(item => item.month_number === diff);
+          if (installment && installment.paid !== true) total += parseFloat(installment.amount || 0);
+        }
+      });
+      data.deudasPorCategoria[cat.id] = total;
+    });
+    data.deudas = Object.values(data.deudasPorCategoria).reduce((sum, value) => sum + value, 0);
+  }
+
+  function updateVisibleDebtTotals() {
+    visibleMonths.forEach(updateMonthDebtTotals);
+  }
+
   async function loadAll() {
     allData = {};
     comidaViajesIncluido = {};
 
-    // Cargar categorías + deudas una sola vez
-    try {
-      const [catsRes, debtsRes] = await Promise.all([
-        mySupabase.from('debt_categories').select('*').eq('user_id', currentUser.id).order('created_at', { ascending: true }),
-        mySupabase.from('debts').select('*, installments(*)').eq('user_id', currentUser.id)
-      ]);
-      if (catsRes.error) throw catsRes.error;
-      if (debtsRes.error) throw debtsRes.error;
-      debtCategories = catsRes.data || [];
-      allDebtsWithInstallments = debtsRes.data || [];
+    const firstMonth = visibleMonths[0];
+    const lastMonthParts = visibleMonths[visibleMonths.length - 1].split('-').map(Number);
+    const rangeStart = `${firstMonth}-01T00:00:00`;
+    const rangeEnd = `${monthKey(new Date(lastMonthParts[0], lastMonthParts[1], 1))}-01T00:00:00`;
+    const monthDataPromise = Promise.all([
+      mySupabase.from('monthly_income').select('*').eq('user_id', currentUser.id).in('month', visibleMonths),
+      mySupabase.from('monthly_fixed_expenses').select('*').eq('user_id', currentUser.id).in('month', visibleMonths),
+      mySupabase.from('monthly_variable_expenses').select('*').eq('user_id', currentUser.id).in('month', visibleMonths).order('created_at', { ascending: false }),
+      mySupabase.from('meals').select('*').eq('user_id', currentUser.id).gte('created_at', rangeStart).lt('created_at', rangeEnd),
+      mySupabase.from('trips').select('created_at, expenses, my_participant_name, trip_participants(name)').eq('user_id', currentUser.id).gte('created_at', rangeStart).lt('created_at', rangeEnd)
+    ]).then(results => ({ results }), error => ({ error }));
+
+    if (!debtDataLoaded) {
       try {
-        const ufResult = await orgSabeUF.refreshInstallments(mySupabase, allDebtsWithInstallments);
-        if (ufResult.estimatedInstallments > 0 && !sessionStorage.getItem('rg_uf_estimate_notice')) {
-          rgToast('Las cuotas UF futuras se estiman con el valor actual hasta publicarse el valor de su fecha.', false);
-          sessionStorage.setItem('rg_uf_estimate_notice', '1');
+        const [catsRes, debtsRes] = await Promise.all([
+          mySupabase.from('debt_categories').select('*').eq('user_id', currentUser.id).order('created_at', { ascending: true }),
+          mySupabase.from('debts').select('*, installments(*)').eq('user_id', currentUser.id)
+        ]);
+        if (catsRes.error) throw catsRes.error;
+        if (debtsRes.error) throw debtsRes.error;
+        debtCategories = catsRes.data || [];
+        allDebtsWithInstallments = debtsRes.data || [];
+        debtDataLoaded = true;
+        if (!ufRefreshPromise) {
+          ufRefreshPromise = orgSabeUF.refreshInstallments(mySupabase, allDebtsWithInstallments).then(ufResult => {
+            if (ufResult.estimatedInstallments > 0 && !sessionStorage.getItem('rg_uf_estimate_notice')) {
+              rgToast('Las cuotas UF futuras se estiman con el valor actual hasta publicarse el valor de su fecha.', false);
+              sessionStorage.setItem('rg_uf_estimate_notice', '1');
+            }
+            return ufResult;
+          }).catch(error => {
+            console.error('Error actualizando cuotas UF:', error);
+            rgToast('No se pudo actualizar la UF; se mantienen los últimos valores guardados.', false);
+            return null;
+          });
         }
-      } catch(error) {
-        console.error('Error actualizando cuotas UF:', error);
-        rgToast('No se pudo actualizar la UF; se mantienen los últimos valores guardados.', false);
+      } catch(e) {
+        console.error('Error cargando categorías y deudas:', e);
+        debtCategories = [];
+        allDebtsWithInstallments = [];
+        rgToast('No se pudieron cargar las categorías o deudas', false);
       }
-    } catch(e) {
-      console.error('Error cargando categorías y deudas:', e);
-      debtCategories = [];
-      allDebtsWithInstallments = [];
-      rgToast('No se pudieron cargar las categorías o deudas', false);
     }
 
-    // Cargar cada mes en paralelo
-    await Promise.all(visibleMonths.map(async (m) => {
+    let queryResults;
+    try {
+      const response = await monthDataPromise;
+      if (response.error) throw response.error;
+      queryResults = response.results;
+      const failedQuery = queryResults.find(result => result.error);
+      if (failedQuery) throw failedQuery.error;
+    } catch(error) {
+      console.error('Error consultando datos del resumen:', error);
+      rgToast('No se pudieron cargar los datos del resumen', false);
+      return;
+    }
+
+    const [incR, fixR, varR, mealsR, tripsR] = queryResults;
+
+    visibleMonths.forEach(m => {
       allData[m] = { income: [], fixed: {}, variable: [], deudas: 0, deudasPorCategoria: {}, comidas: 0, comidasCount: 0, viajes: 0, viajesCount: 0 };
       comidaViajesIncluido[m] = { comidas: false, viajes: false };
-      const [y, mon] = m.split('-');
-      const monthStart = `${m}-01T00:00:00`;
-      const nextMonthDate = new Date(Number(y), Number(mon), 1);
-      const nextMonthStart = `${monthKey(nextMonthDate)}-01T00:00:00`;
 
-      // 5 consultas del mes en paralelo
-      let queryResults;
-      try {
-        queryResults = await Promise.all([
-          mySupabase.from('monthly_income').select('*').eq('user_id', currentUser.id).eq('month', m),
-          mySupabase.from('monthly_fixed_expenses').select('*').eq('user_id', currentUser.id).eq('month', m),
-          mySupabase.from('monthly_variable_expenses').select('*').eq('user_id', currentUser.id).eq('month', m).order('created_at', { ascending: false }),
-          mySupabase.from('meals').select('*').eq('user_id', currentUser.id).gte('created_at', monthStart).lt('created_at', nextMonthStart),
-          mySupabase.from('trips').select('expenses, my_participant_name, trip_participants(name)').eq('user_id', currentUser.id).gte('created_at', monthStart).lt('created_at', nextMonthStart)
-        ]);
-      } catch(error) {
-        console.error(`Error consultando datos de ${m}:`, error);
-        rgToast(`No se pudieron cargar los datos de ${monthLabel(m)}`, false);
-        return;
-      }
-      const [incR, fixR, varR, mealsR, tripsR] = queryResults;
-      const failedQuery = [incR, fixR, varR, mealsR, tripsR].find(result => result.error);
-      if (failedQuery) {
-        console.error(`Error cargando datos de ${m}:`, failedQuery.error);
-        rgToast(`No se pudieron cargar los datos de ${monthLabel(m)}`, false);
-        return;
-      }
+      allData[m].income = (incR.data || []).filter(row => row.month === m);
 
-      allData[m].income = incR.data || [];
-
-      (fixR.data || []).forEach(r => {
+      (fixR.data || []).filter(row => row.month === m).forEach(r => {
         if (r.category === '__comidas_include') comidaViajesIncluido[m].comidas = parseFloat(r.amount) === 1;
         else if (r.category === '__viajes_include') comidaViajesIncluido[m].viajes = parseFloat(r.amount) === 1;
         else allData[m].fixed[r.category] = r;
       });
 
-      allData[m].variable = varR.data || [];
+      allData[m].variable = (varR.data || []).filter(row => row.month === m);
 
-      // Deudas (cálculo local)
-      const monthDate = new Date(parseInt(y), parseInt(mon) - 1, 1);
-      debtCategories.forEach(cat => {
-        let total = 0;
-        allDebtsWithInstallments.filter(d => d.category_id === cat.id).forEach(debt => {
-          const diff = (monthDate.getFullYear() - new Date(debt.start_date).getFullYear()) * 12 + (monthDate.getMonth() - new Date(debt.start_date).getMonth());
-          if (diff >= 0 && diff < debt.num_installments) {
-            const inst = (debt.installments || []).find(i => i.month_number === diff);
-            if (inst && inst.paid !== true) total += parseFloat(inst.amount || 0);
-          }
-        });
-        allData[m].deudasPorCategoria[cat.id] = total;
-      });
-      allData[m].deudas = Object.values(allData[m].deudasPorCategoria).reduce((s, v) => s + v, 0);
+      updateMonthDebtTotals(m);
 
-      (mealsR.data || []).forEach(meal => {
+      (mealsR.data || []).filter(row => String(row.created_at || '').slice(0, 7) === m).forEach(meal => {
         try { const d = JSON.parse(meal.data); if (d.me && d.personTotals?.[d.me]) { allData[m].comidas += d.personTotals[d.me]; allData[m].comidasCount++; } } catch(e) {}
       });
 
-      (tripsR.data || []).forEach(trip => {
+      (tripsR.data || []).filter(row => String(row.created_at || '').slice(0, 7) === m).forEach(trip => {
         try {
           const expenses = trip.expenses || []; const myName = trip.my_participant_name;
           if (!expenses.length || !myName) return;
@@ -603,7 +623,15 @@
           }
         } catch(e) {}
       });
-    }));
+    });
+
+    if (ufRefreshPromise && !ufRefreshHandlerAttached) {
+      ufRefreshHandlerAttached = true;
+      ufRefreshPromise.then(() => {
+        updateVisibleDebtTotals();
+        renderTable();
+      });
+    }
   }
 
   function renderMonthTabs() {
@@ -1283,7 +1311,8 @@
       const { error } = await mySupabase.from('user_config').upsert({ user_id: currentUser.id, uf_value: nextUFValue, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
       if (error) throw error;
       ufValue = nextUFValue;
-      document.getElementById('card-uf').textContent = formatNum(ufValue);
+      const ufCard = document.getElementById('card-uf');
+      if (ufCard) ufCard.textContent = formatNum(ufValue);
       alert('Valor UF actualizado ✓');
     } catch(error) {
       console.error('Error guardando valor UF:', error);
