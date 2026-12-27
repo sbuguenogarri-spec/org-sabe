@@ -126,12 +126,26 @@
         .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
         .error-msg { color: #ff6b6b; font-size: 13px; margin-top: 10px; }
         .add-meal-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(0,102,204,0.4); }
+        .quick-expense-card { background: white; border: 1px solid #dbeafe; border-radius: 16px; padding: 22px; margin: 0 0 28px; box-shadow: 0 4px 16px rgba(0,26,77,0.08); }
+        .quick-expense-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; gap: 12px; align-items: end; margin-top: 16px; }
+        .quick-expense-fields label { display: grid; gap: 6px; color: #001a4d; font-size: 12px; font-weight: 600; }
+        .quick-expense-fields input, .quick-expense-fields select { width: 100%; min-width: 0; padding: 10px; border: 1px solid #99ccff; border-radius: 8px; font: 14px 'Poppins', sans-serif; }
+        .quick-expense-fields button { min-height: 42px; padding: 10px 16px; border: 0; border-radius: 8px; background: #0066cc; color: white; font: 600 13px 'Poppins', sans-serif; cursor: pointer; }
+        .quick-expense-fields button:disabled { opacity: .65; cursor: wait; }
+        .quick-expense-message { min-height: 20px; margin-top: 10px; font-size: 13px; }
+        .quick-expense-message.error { color: #dc2626; }
+        .quick-expense-message.success { color: #15803d; }
         /* ── RESPONSIVE ─────────────────────────── */
         @media (max-width: 900px) {
             .container { max-width: 100%; padding: 20px; margin-top: 24px; }
             .modal-content { padding: 28px 20px; }
             .discount-tip { grid-template-columns: 1fr; }
             .table-wrapper { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+            .meal-table { min-width: 520px; }
+            .meal-table th:first-child, .meal-table td:first-child { position: sticky; left: 0; }
+            .meal-table th:first-child { z-index: 12; }
+            .meal-table td:first-child { z-index: 2; }
+            .quick-expense-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
         @media (max-width: 600px) {
             .navbar { padding: 12px 16px; }
@@ -142,11 +156,15 @@
             .header { flex-direction: column; align-items: flex-start; gap: 12px; }
             .modal-content { padding: 20px 14px; }
             .modal-header { font-size: 22px; }
+            .modal { align-items: flex-start; }
+            .modal-content { max-height: calc(100dvh - 24px); overflow-y: auto; margin: 12px auto; }
             .input-row { flex-wrap: wrap; }
             .add-dish-row-in-wrapper { flex-wrap: wrap; }
             .modal-buttons button { padding: 12px; font-size: 14px; }
             .meal-card { transform: none !important; }
             .meal-card:hover { transform: scale(1.03) !important; }
+            .quick-expense-card { padding: 16px; margin-bottom: 20px; }
+            .quick-expense-fields { grid-template-columns: 1fr; }
         }
         /* ── BOTTOM NAV (mobile) ─────────────────────────────── */
         .bottom-nav{display:none;position:fixed;bottom:0;left:0;right:0;background:white;border-top:1px solid #dde8ff;z-index:500;padding:6px 0 max(6px,env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(0,26,77,0.1);}
@@ -163,6 +181,7 @@
 
     /* Cards / secciones */
     [data-theme=dark] .card,[data-theme=dark] .sum-card,[data-theme=dark] .table-section,
+    [data-theme=dark] .quick-expense-card,
     [data-theme=dark] .login-card,[data-theme=dark] .plant-card,[data-theme=dark] .trip-card,
     [data-theme=dark] .category-section,[data-theme=dark] .summary-section,[data-theme=dark] .panel,
     [data-theme=dark] .section,[data-theme=dark] .page-header,[data-theme=dark] .modal-content,
@@ -290,6 +309,37 @@
             <button class="add-meal-btn" onclick="openNewMealModal()">+ Agregar Nueva</button>
         </div>
 
+        <section class="quick-expense-card" aria-labelledby="quickExpenseTitle">
+            <h2 id="quickExpenseTitle">Gasto personal rápido</h2>
+            <p class="page-subtitle">Para tus gastos individuales, sin dividir la cuenta. Las salidas compartidas se registran abajo.</p>
+            <form id="quickExpenseForm">
+                <div class="quick-expense-fields">
+                    <label for="quickExpenseDate">Fecha *
+                        <input type="date" id="quickExpenseDate" required>
+                    </label>
+                    <label for="quickExpenseDescription">Descripción *
+                        <input type="text" id="quickExpenseDescription" maxlength="120" placeholder="Ej.: almuerzo" required>
+                    </label>
+                    <label for="quickExpenseAmount">Monto en CLP *
+                        <input type="number" id="quickExpenseAmount" min="1" step="1" inputmode="numeric" placeholder="$0" required>
+                    </label>
+                    <label for="quickExpenseCategory">Categoría
+                        <select id="quickExpenseCategory">
+                            <option>Comidas/Salidas</option>
+                            <option>Supermercado</option>
+                            <option>Transporte</option>
+                            <option>Salud</option>
+                            <option>Ropa</option>
+                            <option>Entretenimiento</option>
+                            <option>Otro</option>
+                        </select>
+                    </label>
+                    <button type="submit">Registrar gasto</button>
+                </div>
+                <p class="quick-expense-message" id="quickExpenseMessage" role="status" aria-live="polite"></p>
+            </form>
+        </section>
+
         <div class="modal" id="mealModal">
             <div class="modal-content">
                 <div class="modal-header">Nueva Comida</div>
@@ -372,6 +422,58 @@
         const mySupabase = supabase.createClient(sbUrl, sbKey);
 
         let mealsData = [];
+        const quickExpenseForm = document.getElementById('quickExpenseForm');
+        const quickExpenseDate = document.getElementById('quickExpenseDate');
+        const today = new Date();
+        quickExpenseDate.value = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+        quickExpenseForm.addEventListener('submit', saveSimpleExpense);
+
+        async function saveSimpleExpense(event) {
+            event.preventDefault();
+            if (!quickExpenseForm.reportValidity()) return;
+
+            const button = quickExpenseForm.querySelector('button[type="submit"]');
+            const message = document.getElementById('quickExpenseMessage');
+            const date = quickExpenseDate.value;
+            const description = document.getElementById('quickExpenseDescription').value.trim();
+            const amount = Number(document.getElementById('quickExpenseAmount').value);
+            const category = document.getElementById('quickExpenseCategory').value;
+            if (!description || !Number.isFinite(amount) || amount <= 0 || !date) {
+                message.textContent = 'Completa fecha, descripción y un monto mayor a cero.';
+                message.className = 'quick-expense-message error';
+                return;
+            }
+
+            button.disabled = true;
+            message.textContent = '';
+            message.className = 'quick-expense-message';
+            try {
+                const { data, error: authError } = await mySupabase.auth.getUser();
+                if (authError) throw authError;
+                if (!data.user) throw new Error('Inicia sesión para registrar el gasto.');
+
+                const { error } = await mySupabase.from('monthly_variable_expenses').insert({
+                    user_id: data.user.id,
+                    month: date.slice(0, 7),
+                    category,
+                    description,
+                    amount,
+                    created_at: new Date(date + 'T12:00:00').toISOString()
+                });
+                if (error) throw error;
+
+                document.getElementById('quickExpenseDescription').value = '';
+                document.getElementById('quickExpenseAmount').value = '';
+                message.textContent = 'Gasto registrado.';
+                message.className = 'quick-expense-message success';
+            } catch (error) {
+                console.error('Error registrando gasto personal:', error);
+                message.textContent = error.message || 'No se pudo guardar el gasto. Intenta de nuevo.';
+                message.className = 'quick-expense-message error';
+            } finally {
+                button.disabled = false;
+            }
+        }
 
         function formatNumber(n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
         const colors = ['#ff0000', '#ff7f00', '#DAA520', '#00ff00', '#0000ff', '#4b0082', '#ff1493', '#00ced1', '#ff69b4', '#32cd32'];
@@ -708,42 +810,33 @@
                 })
             };
 
-            if (editingMealId) {
-                // ACTUALIZAR
-                console.log('Actualizando meal:', editingMealId);
-                const { error } = await mySupabase
-                    .from('meals')
-                    .update(mealData)
-                    .eq('id', editingMealId);
-                
-                if (error) { 
-                    console.error('Error actualizando:', error.message);
-                    alert('Error: ' + error.message); 
-                    return; 
+            try {
+                if (editingMealId) {
+                    const { error } = await mySupabase
+                        .from('meals')
+                        .update(mealData)
+                        .eq('id', editingMealId);
+                    if (error) throw error;
+                    alert('✓ Post-it actualizado');
+                } else {
+                    const dataToInsert = {
+                        ...mealData,
+                        user_id: user.data.user.id,
+                        created_at: new Date().toISOString()
+                    };
+                    const { error } = await mySupabase.from('meals').insert([dataToInsert]);
+                    if (error) throw error;
+                    alert('✓ Post-it guardado');
                 }
-                console.log('Post-it actualizado');
-                alert('✓ Post-it actualizado');
-            } else {
-                // CREAR NUEVO
-                console.log('Guardando meal nueva');
-                const dataToInsert = {
-                    ...mealData,
-                    user_id: user.data.user.id,
-                    created_at: new Date().toISOString()
-                };
-                
-                const { error } = await mySupabase.from('meals').insert([dataToInsert]);
-                if (error) { 
-                    console.error('Error guardando:', error.message);
-                    alert('Error: ' + error.message);
-                    btn.disabled = false; btn.textContent = originalText;
-                    return; 
-                }
-                console.log('Post-it guardado exitosamente');
-                alert('✓ Post-it guardado');
+            } catch (error) {
+                console.error('Error guardando post-it:', error);
+                alert('No se pudo guardar: ' + (error.message || 'error inesperado'));
+                return;
+            } finally {
+                btn.disabled = false;
+                btn.textContent = originalText;
             }
 
-            btn.disabled = false; btn.textContent = originalText;
             closeModal();
             await new Promise(resolve => setTimeout(resolve, 500));
             loadMeals();
@@ -770,6 +863,7 @@
 
                 if (error) {
                     console.error('Error detallado:', error.message, error.details);
+                    document.getElementById('mealsGrid').innerHTML = '<div style="text-align:center;padding:40px;color:#dc2626;">No se pudieron cargar las salidas. Intenta recargar la página.</div>';
                     return;
                 }
 
@@ -1004,6 +1098,7 @@
             const { error } = await mySupabase.from('meals').delete().eq('id', id);
             if (error) {
                 console.error('Error eliminando meal:', error);
+                alert('No se pudo eliminar la salida: ' + error.message);
             } else {
                 console.log('Meal eliminada:', id);
                 loadMeals();

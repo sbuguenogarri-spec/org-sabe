@@ -68,6 +68,11 @@
     .var-input-monto { padding: 6px 8px; border: 1px solid #a7f3d0; border-radius: 4px; font-size: 12px; flex: 0 0 80px; }
     .var-btn { padding: 6px 12px; background: #10b981; color: white; border: none; border-radius: 4px; font-size: 11px; font-weight: 600; cursor: pointer; }
     .var-btn:hover { background: #059669; }
+    .quick-expense-form { display: grid; gap: 8px; }
+    .quick-expense-form input, .quick-expense-form select { min-width: 0; width: 100%; padding: 8px; border: 1px solid #a7f3d0; border-radius: 6px; font: 12px Poppins, sans-serif; }
+    .quick-expense-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .quick-expense-form button { padding: 8px 12px; background: #10b981; color: white; border: 0; border-radius: 6px; cursor: pointer; font: 600 12px Poppins, sans-serif; }
+    .quick-expense-form button:disabled { opacity: .65; cursor: wait; }
     .rename-btn { opacity: 0; background: none; border: none; cursor: pointer; padding: 3px 4px; border-radius: 5px; color: #6699cc; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; margin-left: 5px; transition: opacity .15s, background .15s, color .15s; line-height: 1; }
     tr:hover .rename-btn { opacity: 1; }
     .rename-btn:hover { background: #e8f0ff; color: #003d99; }
@@ -103,6 +108,7 @@
       td { padding: 7px 8px; font-size: 11px; }
       td:first-child { width: 130px !important; }
       td:not(:first-child) { min-width: 0 !important; max-width: none !important; width: auto !important; }
+      .quick-expense-row { grid-template-columns: 1fr; }
     }
     /* ── BOTTOM NAV (mobile) ─────────────────────────────── */
     .bottom-nav { display:none; position:fixed; bottom:0; left:0; right:0; background:white; border-top:1px solid #dde8ff; z-index:500; padding:6px 0 max(6px,env(safe-area-inset-bottom)); box-shadow:0 -4px 16px rgba(0,26,77,0.1); }
@@ -251,12 +257,26 @@
     <div class="sum-card" style="border-top-color:#10b981;">
       <div class="sum-label" style="margin-bottom:8px;">Gastos Variables</div>
       <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;">
-        <input type="text" id="card-var-detail" placeholder="Ingresa gasto..." style="flex:1;padding:5px 8px;border:1px solid #a7f3d0;border-radius:4px;font-size:12px;font-family:Poppins;min-width:0;">
-      </div>
-      <div style="display:flex;gap:6px;align-items:center;margin-bottom:10px;">
-        <input type="number" id="card-var-monto" placeholder="Monto" style="flex:1;padding:5px 8px;border:1px solid #a7f3d0;border-radius:4px;font-size:12px;font-family:Poppins;min-width:0;" onkeydown="if(event.key==='Enter') saveVarFromCard()">
-        <button onclick="saveVarFromCard()" style="padding:5px 12px;background:#10b981;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px;font-weight:600;white-space:nowrap;">Agregar</button>
-      </div>
+      <form class="quick-expense-form" id="quickExpenseForm">
+        <label for="card-var-date" class="sum-label">Fecha</label>
+        <input type="date" id="card-var-date" required>
+        <label for="card-var-detail" class="sum-label">Descripción</label>
+        <input type="text" id="card-var-detail" placeholder="¿Qué gasto fue?" required maxlength="120">
+        <div class="quick-expense-row">
+          <div>
+            <label for="card-var-monto" class="sum-label">Monto (CLP)</label>
+            <input type="number" id="card-var-monto" placeholder="$0" min="1" step="1" inputmode="numeric" required>
+          </div>
+          <div>
+            <label for="card-var-category" class="sum-label">Categoría</label>
+            <select id="card-var-category">
+              <option>Comidas/Salidas</option><option>Supermercado</option><option>Transporte</option>
+              <option>Salud</option><option>Ropa</option><option>Entretenimiento</option><option>Otro</option>
+            </select>
+          </div>
+        </div>
+        <button type="submit">Registrar gasto</button>
+      </form>
       <div style="display:flex;align-items:center;gap:8px;">
         <span style="font-size:11px;color:#888;text-transform:uppercase;letter-spacing:0.5px;">Total</span>
         <span class="sum-value" style="color:#10b981;" id="card-var-total">$0</span>
@@ -303,7 +323,11 @@
   const DEFAULT_FIXED_CATS = ['Arriendo/Dividendo','Luz','Agua','Internet','Celular','Gastos Comunes'];
   let fixedCategories = ['Arriendo/Dividendo','Luz','Agua','Internet','Celular','Gastos Comunes'];
   let varCategories = ['Supermercado','Transporte','Salud','Ropa','Entretenimiento','Otro'];
-  let selectedMonth = localStorage.getItem('rg_selectedMonth') || '2026-06';
+  const MONTH_STORAGE_KEY = 'rg_selectedMonth';
+  function monthKey(date) {
+    return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0');
+  }
+  let selectedMonth = sessionStorage.getItem(MONTH_STORAGE_KEY) || monthKey(new Date());
   let allMonths = [];
   let visibleMonths = [];
   let allData = {};
@@ -313,13 +337,25 @@
   let arrSubcats = [];
 
   function generateMonths() {
+    return generateMonthsFor(monthKey(new Date()));
+  }
+
+  function generateMonthsFor(targetMonth) {
     const months = [];
-    const baseDate = new Date(2026, 5, 1);
-    for (let i = -6; i <= 12; i++) {
-      const d = new Date(baseDate.getFullYear(), baseDate.getMonth() + i, 1);
+    const now = new Date();
+    let start = new Date(now.getFullYear(), now.getMonth() - 6, 1);
+    let end = new Date(now.getFullYear(), now.getMonth() + 12, 1);
+    const target = new Date(`${targetMonth}-01T12:00:00`);
+    if (target < start) start = target;
+    if (target > end) end = target;
+    for (let d = new Date(start); d <= end; d.setMonth(d.getMonth() + 1)) {
       months.push(d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0'));
     }
     return months;
+  }
+
+  function localDateString(date = new Date()) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   }
 
   function monthLabel(str) {
@@ -381,12 +417,18 @@
       document.getElementById('welcomeText').textContent = `¡Bienvenido, ${_fullName}!`;
       document.getElementById('profileIcon').textContent = _fullName.charAt(0).toUpperCase();
       allMonths = generateMonths();
+      if (!allMonths.includes(selectedMonth)) {
+        selectedMonth = monthKey(new Date());
+        sessionStorage.setItem(MONTH_STORAGE_KEY, selectedMonth);
+      }
       initVisibleMonths();
       init();
     } else { window.location.href = 'Final.html'; }
   });
 
   async function init() {
+    document.getElementById('card-var-date').value = localDateString();
+    document.getElementById('quickExpenseForm').addEventListener('submit', saveVarFromCard);
     try { await loadConfig(); } catch(e) { console.warn(e); }
     loadFixedCategories();
     loadArrSubcats();
@@ -401,9 +443,13 @@
 
   async function loadConfig() {
     try {
-      const { data } = await mySupabase.from('user_config').select('*').eq('user_id', currentUser.id).single();
+      const { data, error } = await mySupabase.from('user_config').select('*').eq('user_id', currentUser.id).single();
+      if (error && error.code !== 'PGRST116') throw error;
       if (data) { ufValue = parseFloat(data.uf_value) || 38000; }
-    } catch(e) {}
+    } catch(error) {
+      console.error('Error cargando configuración:', error);
+      rgToast('No se pudo cargar la configuración de UF', false);
+    }
     document.getElementById('card-uf').textContent = formatNum(ufValue);
   }
 
@@ -444,24 +490,48 @@
         mySupabase.from('debt_categories').select('*').eq('user_id', currentUser.id).order('created_at', { ascending: true }),
         mySupabase.from('debts').select('*, installments(*)').eq('user_id', currentUser.id)
       ]);
+      if (catsRes.error) throw catsRes.error;
+      if (debtsRes.error) throw debtsRes.error;
       debtCategories = catsRes.data || [];
       allDebtsWithInstallments = debtsRes.data || [];
-    } catch(e) { debtCategories = []; allDebtsWithInstallments = []; }
+    } catch(e) {
+      console.error('Error cargando categorías y deudas:', e);
+      debtCategories = [];
+      allDebtsWithInstallments = [];
+      rgToast('No se pudieron cargar las categorías o deudas', false);
+    }
 
     // Cargar cada mes en paralelo
     await Promise.all(visibleMonths.map(async (m) => {
       allData[m] = { income: [], fixed: {}, variable: [], deudas: 0, deudasPorCategoria: {}, comidas: 0, comidasCount: 0, viajes: 0, viajesCount: 0 };
       comidaViajesIncluido[m] = { comidas: false, viajes: false };
       const [y, mon] = m.split('-');
+      const monthStart = new Date(Number(y), Number(mon) - 1, 1).toISOString();
+      const nextMonthDate = new Date(Number(y), Number(mon), 1);
+      const nextMonthStart = nextMonthDate.toISOString();
 
       // 5 consultas del mes en paralelo
-      const [incR, fixR, varR, mealsR, tripsR] = await Promise.all([
-        mySupabase.from('monthly_income').select('*').eq('user_id', currentUser.id).eq('month', m),
-        mySupabase.from('monthly_fixed_expenses').select('*').eq('user_id', currentUser.id).eq('month', m),
-        mySupabase.from('monthly_variable_expenses').select('*').eq('user_id', currentUser.id).eq('month', m).order('created_at', { ascending: false }),
-        mySupabase.from('meals').select('*').eq('user_id', currentUser.id).gte('created_at', y+'-'+mon+'-01').lte('created_at', y+'-'+mon+'-31'),
-        mySupabase.from('trips').select('expenses, my_participant_name, trip_participants(name)').eq('user_id', currentUser.id).gte('created_at', y+'-'+mon+'-01').lte('created_at', y+'-'+mon+'-31')
-      ]);
+      let queryResults;
+      try {
+        queryResults = await Promise.all([
+          mySupabase.from('monthly_income').select('*').eq('user_id', currentUser.id).eq('month', m),
+          mySupabase.from('monthly_fixed_expenses').select('*').eq('user_id', currentUser.id).eq('month', m),
+          mySupabase.from('monthly_variable_expenses').select('*').eq('user_id', currentUser.id).eq('month', m).order('created_at', { ascending: false }),
+          mySupabase.from('meals').select('*').eq('user_id', currentUser.id).gte('created_at', monthStart).lt('created_at', nextMonthStart),
+          mySupabase.from('trips').select('expenses, my_participant_name, trip_participants(name)').eq('user_id', currentUser.id).gte('created_at', monthStart).lt('created_at', nextMonthStart)
+        ]);
+      } catch(error) {
+        console.error(`Error consultando datos de ${m}:`, error);
+        rgToast(`No se pudieron cargar los datos de ${monthLabel(m)}`, false);
+        return;
+      }
+      const [incR, fixR, varR, mealsR, tripsR] = queryResults;
+      const failedQuery = [incR, fixR, varR, mealsR, tripsR].find(result => result.error);
+      if (failedQuery) {
+        console.error(`Error cargando datos de ${m}:`, failedQuery.error);
+        rgToast(`No se pudieron cargar los datos de ${monthLabel(m)}`, false);
+        return;
+      }
 
       allData[m].income = incR.data || [];
 
@@ -536,7 +606,7 @@
     const idx = allMonths.indexOf(selectedMonth);
     const newIdx = Math.max(0, Math.min(allMonths.length-1, idx + dir));
     selectedMonth = allMonths[newIdx];
-    localStorage.setItem('rg_selectedMonth', selectedMonth);
+    sessionStorage.setItem(MONTH_STORAGE_KEY, selectedMonth);
     initVisibleMonths();
     renderMonthTabs();
     loadAll().then(() => renderTable());
@@ -544,7 +614,7 @@
 
   async function selectMonth(m) {
     selectedMonth = m;
-    localStorage.setItem('rg_selectedMonth', selectedMonth);
+    sessionStorage.setItem(MONTH_STORAGE_KEY, selectedMonth);
     renderMonthTabs();
     await loadAll();
     renderTable();
@@ -1123,26 +1193,57 @@
     renderTable();
   }
 
-  async function saveVarQuick() {
-    const det = document.getElementById('qdetail').value.trim();
-    const mnt = parseFloat(document.getElementById('qmonto').value);
-    if (!mnt) return;
-    try { await mySupabase.from('monthly_variable_expenses').insert({ user_id: currentUser.id, month: selectedMonth, category: 'General', description: det || 'Gasto', amount: mnt }); } catch(e) {}
-    document.getElementById('qdetail').value = '';
-    document.getElementById('qmonto').value = '';
-    await loadAll();
-    renderTable();
-  }
+  async function saveVarFromCard(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    if (!form.reportValidity()) return;
+    const date = document.getElementById('card-var-date').value;
+    const description = document.getElementById('card-var-detail').value.trim();
+    const amount = Number(document.getElementById('card-var-monto').value);
+    const category = document.getElementById('card-var-category').value;
+    const submitButton = form.querySelector('button[type="submit"]');
+    if (!currentUser || !description || !Number.isFinite(amount) || amount <= 0 || !date) {
+      rgToast('Completa fecha, descripción y un monto mayor a cero', false);
+      return;
+    }
 
-  async function saveVarFromCard() {
-    const det = document.getElementById('card-var-detail').value.trim();
-    const mnt = parseFloat(document.getElementById('card-var-monto').value);
-    if (!mnt) return;
-    try { await mySupabase.from('monthly_variable_expenses').insert({ user_id: currentUser.id, month: selectedMonth, category: 'General', description: det || 'Gasto', amount: mnt }); } catch(e) {}
-    document.getElementById('card-var-detail').value = '';
-    document.getElementById('card-var-monto').value = '';
-    await loadAll();
-    renderTable();
+    submitButton.disabled = true;
+    try {
+      const expenseMonth = date.slice(0, 7);
+      const createdAt = new Date(`${date}T12:00:00`).toISOString();
+      const { error } = await mySupabase.from('monthly_variable_expenses').insert({
+        user_id: currentUser.id,
+        month: expenseMonth,
+        category,
+        description,
+        amount,
+        created_at: createdAt
+      });
+      if (error) throw error;
+
+      document.getElementById('card-var-detail').value = '';
+      document.getElementById('card-var-monto').value = '';
+      rgToast('✓ Gasto guardado');
+
+      selectedMonth = expenseMonth;
+      sessionStorage.setItem(MONTH_STORAGE_KEY, selectedMonth);
+      if (!allMonths.includes(expenseMonth)) allMonths = generateMonthsFor(expenseMonth);
+      initVisibleMonths();
+      renderMonthTabs();
+      invalidateCache([expenseMonth]);
+      try {
+        await loadAll();
+        renderTable();
+      } catch (error) {
+        console.error('Gasto guardado, pero no se pudo actualizar el resumen:', error);
+        rgToast('Gasto guardado; no se pudo actualizar el resumen', false);
+      }
+    } catch (error) {
+      console.error('Error guardando gasto:', error);
+      rgToast('No se pudo guardar el gasto', false);
+    } finally {
+      submitButton.disabled = false;
+    }
   }
 
   function showVarDetailCard() {
@@ -1160,10 +1261,21 @@
   }
 
   async function saveUF() {
-    ufValue = parseFloat(document.getElementById('configUF').value) || 38000;
-    document.getElementById('card-uf').textContent = formatNum(ufValue);
-    try { await mySupabase.from('user_config').upsert({ user_id: currentUser.id, uf_value: ufValue, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }); } catch(e) {}
-    alert('Valor UF actualizado ✓');
+    const nextUFValue = parseFloat(document.getElementById('configUF').value);
+    if (!Number.isFinite(nextUFValue) || nextUFValue <= 0) {
+      rgToast('Ingresa un valor UF válido', false);
+      return;
+    }
+    try {
+      const { error } = await mySupabase.from('user_config').upsert({ user_id: currentUser.id, uf_value: nextUFValue, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+      if (error) throw error;
+      ufValue = nextUFValue;
+      document.getElementById('card-uf').textContent = formatNum(ufValue);
+      alert('Valor UF actualizado ✓');
+    } catch(error) {
+      console.error('Error guardando valor UF:', error);
+      rgToast('No se pudo guardar el valor UF', false);
+    }
   }
 
   async function loadComidaViajesIncluido() {
