@@ -506,9 +506,9 @@
       allData[m] = { income: [], fixed: {}, variable: [], deudas: 0, deudasPorCategoria: {}, comidas: 0, comidasCount: 0, viajes: 0, viajesCount: 0 };
       comidaViajesIncluido[m] = { comidas: false, viajes: false };
       const [y, mon] = m.split('-');
-      const monthStart = new Date(Number(y), Number(mon) - 1, 1).toISOString();
+      const monthStart = `${m}-01T00:00:00`;
       const nextMonthDate = new Date(Number(y), Number(mon), 1);
-      const nextMonthStart = nextMonthDate.toISOString();
+      const nextMonthStart = `${monthKey(nextMonthDate)}-01T00:00:00`;
 
       // 5 consultas del mes en paralelo
       let queryResults;
@@ -1210,7 +1210,7 @@
     submitButton.disabled = true;
     try {
       const expenseMonth = date.slice(0, 7);
-      const createdAt = new Date(`${date}T12:00:00`).toISOString();
+      const createdAt = `${date}T12:00:00`;
       const { error } = await mySupabase.from('monthly_variable_expenses').insert({
         user_id: currentUser.id,
         month: expenseMonth,
