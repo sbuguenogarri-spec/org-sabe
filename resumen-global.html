@@ -14,14 +14,21 @@
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html { overflow-x: hidden; }
     body { font-family: "Poppins", sans-serif; background: linear-gradient(135deg, #e6f0ff 0%, #f0e6ff 100%); min-height: 100vh; color: #001a4d; overflow-x: hidden; }
-    .navbar { background: linear-gradient(135deg, #001a4d 0%, #003d99 100%); padding: 16px 32px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 12px rgba(0,26,77,0.3); position: sticky; top: 0; z-index: 100; flex-wrap: wrap; gap: 12px; }
-    .logo { font-size: 38px; font-weight: 700; text-decoration: none; display: flex; align-items: stretch; align-self: stretch; margin: -16px 0 -16px -32px; }
+    .navbar { background: rgba(11,27,58,0.97); padding: 14px clamp(18px,4vw,48px); display: flex; justify-content: space-between; align-items: center; box-shadow: 0 8px 24px rgba(11,27,58,0.14); border-bottom: 1px solid rgba(255,255,255,0.08); position: sticky; top: 0; z-index: 100; flex-wrap: wrap; gap: 18px; backdrop-filter: blur(14px); }
+    .logo { font-size: 25px; font-weight: 400; text-decoration: none; display: flex; align-items: center; white-space: nowrap; }
+    .brand-org { color: #b8c8e6; font-weight: 400; }
+    .brand-dot { width: 10px; height: 10px; margin: 0 6px; border-radius: 50%; background: linear-gradient(135deg,#ff3158,#ffb020 34%,#42d392 65%,#5578ff); box-shadow: 0 0 0 4px rgba(255,255,255,0.08); flex: 0 0 auto; }
+    .brand-base { color: #fff; font-weight: 700; letter-spacing: .045em; }
     .back-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; background: white; color: #0066cc; border: 2px solid #0066cc; border-radius: 8px; font-weight: 600; font-size: 13px; text-decoration: none; cursor: pointer; transition: all 0.3s ease; white-space: nowrap; }
     .back-btn:hover { background: #0066cc; color: white; }
-    .navbar-right { display: flex; align-items: center; gap: 16px; }
-    .welcome-text { color: white; font-size: 14px; }
+    .navbar-right { display: flex; align-items: center; gap: 14px; }
+    .navbar-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+    .welcome-text { color: white; font-size: 13px; font-weight: 600; }
+    .navbar-datetime { font-size: 11px; color: rgba(255,255,255,.62); letter-spacing: .02em; display: flex; gap: 10px; }
     .logout-btn { padding: 8px 16px; background: linear-gradient(135deg, #ff6b6b 0%, #ff4444 100%); color: white; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 13px; transition: all 0.3s ease; }
-    .profile-icon { width: 50px; height: 50px; border-radius: 50%; background: linear-gradient(135deg, #ff0000, #ff7f00, #ffff00, #00ff00, #0000ff, #4b0082); display: flex; align-items: center; justify-content: center; color: white; font-weight: 700; font-size: 20px; box-shadow: 0 4px 8px rgba(0,0,0,0.2); }
+    .profile-icon { width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(135deg,#4569d4,#8b5cf6); border: 2px solid rgba(255,255,255,.72); display: flex; align-items: center; justify-content: center; color: white; font-weight: 700; font-size: 16px; box-shadow: 0 4px 12px rgba(0,0,0,.18); flex: 0 0 auto; }
+    .theme-toggle { width: 38px; height: 38px; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.18); border-radius: 12px; background: rgba(255,255,255,.08); color: white; cursor: pointer; font-size: 18px; transition: background .2s,transform .2s; }
+    .theme-toggle:hover { background: rgba(255,255,255,.16); transform: translateY(-1px); }
     .btn-config { padding: 8px 16px; background: rgba(255,255,255,0.15); color: white; border: 1px solid rgba(255,255,255,0.3); border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; }
     .container { padding: 24px 32px; max-width: 1400px; margin: 0 auto; width: 100%; }
     .page-title { font-size: 26px; font-weight: 700; color: #001a4d; margin-bottom: 4px; }
@@ -72,6 +79,8 @@
     .quick-expense-form { display: grid; gap: 8px; }
     .quick-expense-form input, .quick-expense-form select { min-width: 0; width: 100%; padding: 8px; border: 1px solid #a7f3d0; border-radius: 6px; font: 12px Poppins, sans-serif; }
     .quick-expense-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .quick-expense-total { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid #e8f5ee; }
+    .quick-expense-total-label { font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: .5px; }
     .quick-expense-form button { padding: 8px 12px; background: #10b981; color: white; border: 0; border-radius: 6px; cursor: pointer; font: 600 12px Poppins, sans-serif; }
     .quick-expense-form button:disabled { opacity: .65; cursor: wait; }
     .rename-btn { opacity: 0; background: none; border: none; cursor: pointer; padding: 3px 4px; border-radius: 5px; color: #6699cc; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; margin-left: 5px; transition: opacity .15s, background .15s, color .15s; line-height: 1; }
@@ -99,9 +108,13 @@
       .summary-cards { grid-template-columns: repeat(2, 1fr); }
     }
     @media (max-width: 700px) {
-      .navbar { padding: 12px 16px; }
-      .logo { margin: -12px 0 -12px -16px !important; }
-      .welcome-text { display: none; }
+      .navbar { padding: 11px 15px; gap: 8px; }
+      .logo { font-size: 21px; }
+      .navbar-right { gap: 8px; }
+      .navbar-meta { display: none; }
+      .logout-btn { padding: 8px 10px; font-size: 10px; }
+      .profile-icon { width: 36px; height: 36px; font-size: 14px; }
+      .theme-toggle { width: 34px; height: 34px; font-size: 16px; }
       .container { padding: 12px 14px; }
       .summary-cards { grid-template-columns: 1fr; }
       .sum-value { font-size: 18px; }
@@ -151,7 +164,7 @@
     [data-theme=dark] .category-name,[data-theme=dark] .debt-detail,[data-theme=dark] .info-label,
     [data-theme=dark] .form-label { color: #c9d1d9 !important; }
 
-    [data-theme=dark] .page-subtitle,[data-theme=dark] .sum-label,[data-theme=dark] .welcome-text,
+    [data-theme=dark] .page-subtitle,[data-theme=dark] .sum-label,[data-theme=dark] .quick-expense-total-label,[data-theme=dark] .welcome-text,
     [data-theme=dark] .card-info,[data-theme=dark] .stat-label,[data-theme=dark] .card-notas,
     [data-theme=dark] .section-label,[data-theme=dark] label,[data-theme=dark] .month-display,
     [data-theme=dark] .installment-month { color: #8b9ab7 !important; }
@@ -238,12 +251,12 @@
 </head>
 <body>
 <nav class="navbar">
-  <a href="Final.html" class="logo"><span style="background:white;-webkit-text-fill-color:#001a4d;font-weight:700;padding:0 12px 0 32px;display:flex;align-items:center;margin-right:-8px;">org</span><span style="display:block;width:16px;height:16px;border-radius:50%;background:linear-gradient(135deg,#ff0000,#ff7f00,#ffff00,#00ff00,#0000ff,#8b00ff);margin:0;align-self:center;flex-shrink:0;position:relative;z-index:1;"></span><span style="-webkit-text-fill-color:white;font-weight:700;align-self:center;padding-left:8px;">BASE</span></a>
+  <a href="Final.html" class="logo" aria-label="org.BASE"><span class="brand-org">org</span><span class="brand-dot" aria-hidden="true"></span><span class="brand-base">BASE</span></a>
   <div class="navbar-right">
-    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:1px;"><span class="welcome-text" id="welcomeText"></span><span id="navbar-datetime" style="font-size:11px;color:rgba(255,255,255,0.65);font-family:'Poppins',sans-serif;letter-spacing:0.2px;display:flex;gap:12px;"></span></div>
+    <div class="navbar-meta"><span class="welcome-text" id="welcomeText"></span><span id="navbar-datetime" class="navbar-datetime"></span></div>
     <button class="logout-btn" onclick="handleLogout()">Cerrar sesión</button>
-    <button id="theme-toggle" onclick="toggleTheme()" title="Modo oscuro/claro" style="background:none;border:none;cursor:pointer;font-size:19px;padding:4px 6px;border-radius:8px;transition:background .2s;line-height:1;" onmouseover="this.style.background='rgba(255,255,255,0.15)'" onmouseout="this.style.background='none'">🌙</button>
-  <div class="profile-icon" id="profileIcon">S</div>
+    <button class="theme-toggle" id="theme-toggle" onclick="toggleTheme()" title="Modo oscuro/claro" aria-label="Cambiar tema">🌙</button>
+    <div class="profile-icon" id="profileIcon">S</div>
   </div>
 </nav>
 <div id="rg-toast" class="rg-toast"></div>
@@ -264,7 +277,7 @@
     <div class="sum-card"><div class="sum-label">Saldo del mes</div><div class="sum-value" id="card-saldo">$0</div></div>
     <div class="sum-card" style="border-top-color:#10b981;">
       <div class="sum-label" style="margin-bottom:8px;">Gastos Variables</div>
-      <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;">
+      <div>
       <form class="quick-expense-form" id="quickExpenseForm">
         <label for="card-var-date" class="sum-label">Fecha</label>
         <input type="date" id="card-var-date" required>
@@ -285,10 +298,12 @@
         </div>
         <button type="submit">Registrar gasto</button>
       </form>
-      <div style="display:flex;align-items:center;gap:8px;">
-        <span style="font-size:11px;color:#888;text-transform:uppercase;letter-spacing:0.5px;">Total</span>
-        <span class="sum-value" style="color:#10b981;" id="card-var-total">$0</span>
-        <span id="card-var-info" onclick="showVarDetailCard()" style="display:none;cursor:pointer;color:#10b981;font-size:16px;" title="Ver detalle">ⓘ</span>
+      <div class="quick-expense-total">
+        <span class="quick-expense-total-label">Total registrado</span>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="sum-value" style="color:#10b981;" id="card-var-total">$0</span>
+          <span id="card-var-info" onclick="showVarDetailCard()" style="display:none;cursor:pointer;color:#10b981;font-size:16px;" title="Ver detalle" aria-label="Ver detalle de gastos variables">ⓘ</span>
+        </div>
       </div>
     </div>
   </div>
