@@ -298,26 +298,26 @@
         }
 
         .dashboard-header {
-            min-height: 164px;
+            min-height: 170px;
             display: flex;
             align-items: center;
             margin-bottom: 26px;
-            padding: 30px 36px;
+            padding: 32px 38px;
             overflow: hidden;
             position: relative;
             border: 1px solid #e2e9f3;
-            border-radius: 22px;
-            background: linear-gradient(115deg, #fff 0%, #f0f5ff 100%);
-            box-shadow: 0 12px 32px rgba(24, 47, 84, 0.07);
+            border-radius: 24px;
+            background: linear-gradient(115deg, #fff 0%, #f5f8ff 62%, #eaf1ff 100%);
+            box-shadow: 0 14px 36px rgba(24, 47, 84, 0.08);
         }
 
         .dashboard-header::after {
             content: "";
             position: absolute;
-            width: 250px;
-            height: 250px;
-            top: -88px;
-            right: 5%;
+            width: 280px;
+            height: 280px;
+            top: -92px;
+            right: 4%;
             border-radius: 50%;
             background: radial-gradient(circle, rgba(106, 142, 225, 0.18), rgba(106, 142, 225, 0));
             pointer-events: none;
@@ -346,7 +346,41 @@
 
         .dashboard-header p {
             color: #697890;
-            font-size: 13px;
+            font-size: 14px;
+            line-height: 1.65;
+            max-width: 560px;
+        }
+
+        .dashboard-intro {
+            display: flex;
+            justify-content: space-between;
+            align-items: end;
+            gap: 16px;
+            margin: 0 2px 16px;
+        }
+
+        .dashboard-intro h2 {
+            color: #17243a;
+            font-size: 20px;
+            line-height: 1.3;
+            margin-bottom: 4px;
+        }
+
+        .dashboard-intro p {
+            color: #738097;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        .dashboard-count {
+            color: #5274bd;
+            background: #edf3ff;
+            border: 1px solid #dce7fb;
+            border-radius: 999px;
+            padding: 7px 11px;
+            font-size: 11px;
+            font-weight: 600;
+            white-space: nowrap;
         }
 
         .cards-grid {
@@ -358,40 +392,25 @@
 
         .card {
             background: white;
-            min-height: 205px;
+            min-height: 226px;
             border: 1px solid #e4eaf2;
             border-top: 3px solid var(--card-accent, #5274bd);
             border-radius: 17px;
-            padding: 22px;
+            padding: 22px 23px 19px;
             box-shadow: 0 5px 17px rgba(24, 47, 84, 0.055);
             transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
             cursor: pointer;
             animation: cardIn 0.4s ease both;
             position: relative;
             overflow: hidden;
-        }
-
-        .card::after {
-            content: "↗";
-            position: absolute;
-            top: 19px;
-            right: 19px;
-            color: var(--card-accent, #5274bd);
-            font-size: 17px;
-            font-weight: 600;
-            opacity: 0.55;
-            transition: transform 0.2s, opacity 0.2s;
+            display: flex;
+            flex-direction: column;
         }
 
         .card:hover {
             transform: translateY(-4px);
             border-color: color-mix(in srgb, var(--card-accent, #5274bd) 28%, #e4eaf2);
             box-shadow: 0 13px 28px rgba(24, 47, 84, 0.12);
-        }
-
-        .card:hover::after {
-            opacity: 1;
-            transform: translate(2px, -2px);
         }
 
         .dashboard-link-card:focus-visible {
@@ -405,14 +424,24 @@
         }
 
         .card-icon {
-            width: 45px;
-            height: 45px;
+            width: 48px;
+            height: 48px;
             display: grid;
             place-items: center;
             border-radius: 13px;
             background: var(--card-tint, #eff4ff);
             font-size: 22px;
-            margin-bottom: 18px;
+            margin-bottom: 15px;
+            flex: 0 0 auto;
+        }
+
+        .card-kicker {
+            color: var(--card-accent, #5274bd);
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: .11em;
+            text-transform: uppercase;
+            margin-bottom: 4px;
         }
 
         .card-title {
@@ -425,8 +454,9 @@
         .card-content {
             font-size: 12px;
             color: #778399;
-            line-height: 1.65;
+            line-height: 1.6;
             padding-right: 8px;
+            min-height: 42px;
         }
 
         .card-content strong {
@@ -435,9 +465,29 @@
         }
 
         .card-content small {
-            color: #98a3b4 !important;
+            color: #8290a5 !important;
             display: inline-block;
-            margin-top: 4px;
+            margin-top: 5px;
+        }
+
+        .card-action {
+            margin-top: auto;
+            padding-top: 13px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            color: var(--card-accent, #5274bd);
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        .card-action::after { content: "→"; font-size: 15px; }
+
+        .card-action-hint {
+            color: #98a3b4;
+            font-size: 10px;
+            font-weight: 400;
         }
 
         .card-error {
@@ -513,6 +563,8 @@
                 min-height: 145px;
                 padding: 25px 28px;
             }
+
+            .dashboard-intro h2 { font-size: 18px; }
         }
 
         @media (max-width: 480px) {
@@ -522,11 +574,14 @@
             .navbar-right { gap: 10px; }
             .cards-grid { grid-template-columns: 1fr; }
             .dashboard-section { padding: 18px 15px 30px; }
-            .dashboard-header { min-height: 0; padding: 24px 21px; margin-bottom: 17px; border-radius: 17px; }
+            .dashboard-header { min-height: 0; padding: 24px 21px; margin-bottom: 23px; border-radius: 19px; }
             .dashboard-header h1 { font-size: 26px; }
-            .dashboard-header p { max-width: 270px; font-size: 12px; line-height: 1.55; }
-            .card { min-height: 0; padding: 19px; }
-            .card-icon { width: 41px; height: 41px; font-size: 20px; margin-bottom: 14px; }
+            .dashboard-header p { max-width: 290px; font-size: 12px; line-height: 1.6; }
+            .dashboard-intro { align-items: flex-start; margin-bottom: 12px; }
+            .dashboard-intro p { max-width: 260px; }
+            .dashboard-count { display: none; }
+            .card { min-height: 190px; padding: 19px; }
+            .card-icon { width: 42px; height: 42px; font-size: 20px; margin-bottom: 13px; }
             .login-section { padding: 28px 15px; }
             .login-card { padding: 29px 23px; border-radius: 18px; }
             .login-brand { margin-bottom: 22px; }
@@ -569,6 +624,9 @@
     [data-theme=dark] body { background: linear-gradient(135deg,#0d1117 0%,#161b22 100%) !important; color: #c9d1d9 !important; }
     [data-theme=dark] .navbar { background: linear-gradient(135deg,#080d18 0%,#0d1a33 100%) !important; }
     [data-theme=dark] .dashboard-header { background: linear-gradient(115deg,#1e2a3d 0%,#1a263c 100%) !important; border-color: #2d3748 !important; }
+    [data-theme=dark] .dashboard-intro h2 { color: #c9d1d9 !important; }
+    [data-theme=dark] .dashboard-intro p,[data-theme=dark] .card-action-hint { color: #8b9ab7 !important; }
+    [data-theme=dark] .dashboard-count { background: #162033 !important; border-color: #2d3748 !important; color: #8badd0 !important; }
     [data-theme=dark] .dashboard-header p,[data-theme=dark] .login-subtitle { color: #8b9ab7 !important; }
     [data-theme=dark] .dashboard-eyebrow,[data-theme=dark] .login-kicker { color: #8eabed !important; }
     [data-theme=dark] .card { border-top-color: var(--card-accent) !important; }
@@ -730,7 +788,7 @@
                 <div class="login-brand" aria-label="org.BASE"><span class="brand-org">org</span><span class="brand-dot" aria-hidden="true"></span><span class="brand-base">BASE</span></div>
                 <div class="login-kicker">Tu espacio personal</div>
                 <h1>Qué bueno verte</h1>
-                <p class="login-subtitle">Inicia sesión para continuar con tu organización.</p>
+                <p class="login-subtitle">Entra para revisar tus finanzas, registrar gastos y organizar tus planes.</p>
                 <form id="loginForm" onsubmit="handleLogin(event)">
                     <div class="form-group">
                         <label for="email">Correo:</label>
@@ -808,72 +866,89 @@
         <div class="dashboard-section" id="dashboardSection">
             <header class="dashboard-header">
                 <div class="dashboard-header-copy">
-                    <div class="dashboard-eyebrow">Tu espacio, en orden</div>
-                    <h1>Hola, <span id="dashboardName">bienvenide</span></h1>
-                    <p>Finanzas, proyectos y planes; todo reunido en un solo lugar.</p>
+                    <div class="dashboard-eyebrow">Tu espacio personal</div>
+                    <h1>¡Hola, <span id="dashboardName">bienvenide</span>!</h1>
+                    <p>Revisa tus finanzas y sigue tus planes desde un solo lugar. Elige una sección para comenzar.</p>
                 </div>
             </header>
+            <div class="dashboard-intro">
+                <div>
+                    <h2>¿Qué quieres organizar hoy?</h2>
+                    <p>Abre una sección para ver tus registros, pendientes y próximos pasos.</p>
+                </div>
+                <span class="dashboard-count">6 secciones para ti</span>
+            </div>
             <div class="cards-grid">
                 <!-- TARJETA 1: RESUMEN GLOBAL -->
                 <div class="card card-resumen dashboard-link-card" role="link" tabindex="0" data-href="resumen-global.html" aria-label="Abrir resumen global">
                     <div class="card-icon">📊</div>
-                    <div class="card-title">Resumen Global</div>
+                    <div class="card-kicker">Finanzas</div>
+                    <div class="card-title">Resumen financiero</div>
                     <div class="card-content" id="resumen-content">
-                        <strong>Flujo de caja mensual</strong><br>
-                        Ingresos vs Egresos<br>
-                        <small style="color: #999;">Dashboard financiero</small>
+                        <strong>Tu mes en pocas cifras</strong><br>
+                        Compara ingresos, gastos y saldo.
                     </div>
+                    <div class="card-action">Ver resumen <span class="card-action-hint">Ingresos y gastos</span></div>
                 </div>
 
                 <!-- TARJETA 2: DEUDAS TC -->
                 <div class="card card-deudas dashboard-link-card" role="link" tabindex="0" data-href="deudas-tc.html" aria-label="Abrir deudas y cuotas">
                     <div class="card-icon">💳</div>
-                    <div class="card-title">Deudas TC</div>
+                    <div class="card-kicker">Tarjetas</div>
+                    <div class="card-title">Deudas y cuotas</div>
                     <div class="card-content" id="deudas-content">
-                        <strong>Pagos y cuotas</strong><br>
-                        Consulta tus compromisos pendientes.
+                        <strong>Fechas y pagos por venir</strong><br>
+                        Revisa cuánto debes y qué cuotas siguen.
                     </div>
+                    <div class="card-action">Ver compromisos <span class="card-action-hint">Pagos pendientes</span></div>
                 </div>
 
                 <!-- TARJETA 3: COMIDAS/SALIDAS -->
                 <div class="card card-comidas dashboard-link-card" role="link" tabindex="0" data-href="comidas.html" aria-label="Abrir comidas y salidas">
                     <div class="card-icon">🍽️</div>
-                    <div class="card-title">Comidas/Salidas</div>
+                    <div class="card-kicker">Gastos cotidianos</div>
+                    <div class="card-title">Comidas y salidas</div>
                     <div class="card-content" id="comidas-content">
-                        <strong>Gastos de comidas</strong><br>
-                        Revisa tus registros y totales.
+                        <strong>Registra y consulta tus gastos</strong><br>
+                        Mantén a mano tus consumos y salidas.
                     </div>
+                    <div class="card-action">Ver gastos <span class="card-action-hint">Comidas y salidas</span></div>
                 </div>
 
                 <!-- TARJETA 4: PLANTAS -->
                 <div class="card card-plantas dashboard-link-card" role="link" tabindex="0" data-href="plantas.html" aria-label="Abrir plantas">
                     <div class="card-icon">🌿</div>
-                    <div class="card-title">Plantas</div>
+                    <div class="card-kicker">Hogar</div>
+                    <div class="card-title">Cuidado de plantas</div>
                     <div class="card-content" id="plantas-content">
-                        <strong>Cuidado de tus plantas</strong><br>
-                        Revisa los riegos pendientes.
+                        <strong>Recuerda sus cuidados</strong><br>
+                        Consulta tus plantas y riegos pendientes.
                     </div>
+                    <div class="card-action">Ver plantas <span class="card-action-hint">Riegos y cuidados</span></div>
                 </div>
 
                 <!-- TARJETA 5: VIAJES -->
                 <div class="card card-viajes dashboard-link-card" role="link" tabindex="0" data-href="viajes.html" aria-label="Abrir viajes">
                     <div class="card-icon">✈️</div>
+                    <div class="card-kicker">Planes compartidos</div>
                     <div class="card-title">Viajes</div>
                     <div class="card-content" id="viajes-content">
-                        <strong>Gastos de viajes</strong><br>
-                        Consulta saldos y pagos compartidos.
+                        <strong>Organiza los gastos del viaje</strong><br>
+                        Sigue los saldos y pagos compartidos.
                     </div>
+                    <div class="card-action">Ver viajes <span class="card-action-hint">Gastos compartidos</span></div>
                 </div>
 
                 <!-- TARJETA 6: WISHLIST/LIBROS -->
                 <div class="card card-wishlist dashboard-link-card" role="link" tabindex="0" data-href="wishlist.html" aria-label="Abrir wishlist y libros">
                     <div class="card-icon">🛍📚</div>
-                    <div class="card-title">Wishlist/Libros</div>
+                    <div class="card-kicker">Ideas y lectura</div>
+                    <div class="card-title">Wishlist y libros</div>
                     <div class="card-content">
-                        <strong>Wishlist:</strong> lo que quieres comprar<br>
-                        <strong>Libros:</strong> tu lista de lectura<br>
-                        <span style="color: #00ccff;">Ver lista completa →</span>
+                        <strong>Guarda lo que quieres comprar</strong><br>
+                        Organiza también tu lista de lectura.
                     </div>
+                    <div class="card-action">Ver tus listas <span class="card-action-hint">Compras y libros</span></div>
                 </div>
                 
                 <!-- TARJETA 7: CALENDARIO -->
