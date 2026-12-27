@@ -9,7 +9,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>org.BASE - Dashboard Personal</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&amp;display=swap" rel="stylesheet">
     <style>
         * {
             margin: 0;
@@ -270,6 +270,11 @@
             box-shadow: 0 16px 38px rgba(0, 26, 77, 0.18);
         }
 
+        .dashboard-link-card:focus-visible {
+            outline: 3px solid #0066cc;
+            outline-offset: 3px;
+        }
+
         @keyframes cardIn {
             from { opacity: 0; transform: translateY(22px) scale(0.96); }
             to   { opacity: 1; transform: translateY(0) scale(1); }
@@ -343,6 +348,7 @@
         [data-theme=dark] .gcal-name { color:#c9d1d9; }
         [data-theme=dark] .gcal-link-btn { background:#1e2a3d; border-color:#2d3748; }
         [data-theme=dark] .card-error { color:#fca5a5; }
+        [data-theme=dark] .dashboard-link-card:focus-visible { outline-color:#4d94ff; }
 
         .logout-btn {
             padding: 12px 30px;
@@ -422,6 +428,7 @@
         @media(max-width:768px){.bottom-nav{display:flex;justify-content:space-around;}body{padding-bottom:68px!important;}}
         .bn-item{display:flex;flex-direction:column;align-items:center;gap:2px;text-decoration:none;color:#99a;padding:4px 6px;border-radius:8px;transition:color .2s;min-width:40px;}
         .bn-item.active,.bn-item:hover{color:#003d99;}.bn-icon{font-size:18px;line-height:1.2;}.bn-label{font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.3px;font-family:'Poppins',sans-serif;}
+    @media(max-width:400px){.bn-item{flex:1 1 0;min-width:0;padding:4px 2px;}.bn-label{font-size:8px;letter-spacing:0;white-space:nowrap;}}
     /* ══════════════════════════════════════════════════════════════
        MODO OSCURO — Rediseño completo
     ══════════════════════════════════════════════════════════════ */
@@ -663,12 +670,9 @@
 
         <!-- SECCIÓN DEL DASHBOARD -->
         <div class="dashboard-section" id="dashboardSection">
-            <div class="dashboard-header" style="display: none;">
-            </div>
-
             <div class="cards-grid">
                 <!-- TARJETA 1: RESUMEN GLOBAL -->
-                <div class="card card-resumen" onclick="location.href='resumen-global.html'">
+                <div class="card card-resumen dashboard-link-card" role="link" tabindex="0" data-href="resumen-global.html" aria-label="Abrir resumen global">
                     <div class="card-icon">📊</div>
                     <div class="card-title">Resumen Global</div>
                     <div class="card-content" id="resumen-content">
@@ -679,7 +683,7 @@
                 </div>
 
                 <!-- TARJETA 2: DEUDAS TC -->
-                <div class="card card-deudas" onclick="location.href='deudas-tc.html'">
+                <div class="card card-deudas dashboard-link-card" role="link" tabindex="0" data-href="deudas-tc.html" aria-label="Abrir deudas y cuotas">
                     <div class="card-icon">💳</div>
                     <div class="card-title">Deudas TC</div>
                     <div class="card-content" id="deudas-content">
@@ -688,16 +692,16 @@
                 </div>
 
                 <!-- TARJETA 3: COMIDAS/SALIDAS -->
-                <div class="card card-comidas">
+                <div class="card card-comidas dashboard-link-card" role="link" tabindex="0" data-href="comidas.html" aria-label="Abrir comidas y salidas">
                     <div class="card-icon">🍽️</div>
-                    <div class="card-title" onclick="location.href='comidas.html'">Comidas/Salidas</div>
+                    <div class="card-title">Comidas/Salidas</div>
                     <div class="card-content" id="comidas-content">
                         <span class="sk sk-line"></span><span class="sk sk-line sk-short"></span><span class="sk sk-line"></span>
                     </div>
                 </div>
 
                 <!-- TARJETA 4: PLANTAS -->
-                <div class="card card-plantas" onclick="location.href='plantas.html'">
+                <div class="card card-plantas dashboard-link-card" role="link" tabindex="0" data-href="plantas.html" aria-label="Abrir plantas">
                     <div class="card-icon">🌿</div>
                     <div class="card-title">Plantas</div>
                     <div class="card-content" id="plantas-content">
@@ -706,7 +710,7 @@
                 </div>
 
                 <!-- TARJETA 5: VIAJES -->
-                <div class="card card-viajes" onclick="location.href='viajes.html'">
+                <div class="card card-viajes dashboard-link-card" role="link" tabindex="0" data-href="viajes.html" aria-label="Abrir viajes">
                     <div class="card-icon">✈️</div>
                     <div class="card-title">Viajes</div>
                     <div class="card-content" id="viajes-content">
@@ -715,13 +719,13 @@
                 </div>
 
                 <!-- TARJETA 6: WISHLIST/LIBROS -->
-                <div class="card card-wishlist" onclick="location.href='wishlist.html'">
+                <div class="card card-wishlist dashboard-link-card" role="link" tabindex="0" data-href="wishlist.html" aria-label="Abrir wishlist y libros">
                     <div class="card-icon">🛍📚</div>
                     <div class="card-title">Wishlist/Libros</div>
                     <div class="card-content">
                         <strong>Wishlist:</strong> lo que quieres comprar<br>
                         <strong>Libros:</strong> tu lista de lectura<br>
-                        <a href="wishlist.html" style="color: #00ccff; text-decoration: none;">Ver lista completa →</a>
+                        <span style="color: #00ccff;">Ver lista completa →</span>
                     </div>
                 </div>
                 
@@ -750,17 +754,30 @@
         const mySupabase = supabase.createClient(sbUrl, sbKey);
         let dashboardUserId = null;
 
+        document.querySelectorAll('.dashboard-link-card').forEach(card => {
+            const navigate = () => { window.location.href = card.dataset.href; };
+            card.addEventListener('click', navigate);
+            card.addEventListener('keydown', event => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    navigate();
+                }
+            });
+        });
+
         function showLogin() {
             dashboardUserId = null;
             document.getElementById('loginSection').style.display = 'flex';
             document.getElementById('dashboardSection').style.display = 'none';
             document.getElementById('navbar').style.display = 'none';
+            document.getElementById('bottomNav').classList.add('hidden');
         }
 
         async function showDashboard(email, user) {
             document.getElementById('loginSection').style.display = 'none';
             document.getElementById('dashboardSection').style.display = 'block';
             document.getElementById('navbar').style.display = 'flex';
+            document.getElementById('bottomNav').classList.remove('hidden');
 
             let currentUser = user;
             try {
@@ -1437,7 +1454,7 @@
         }
     </script>
 <!-- BOTTOM NAV -->
-<nav class="bottom-nav"><a href="Final.html" class="bn-item"><span class="bn-icon">🏠</span><span class="bn-label">Inicio</span></a><a href="resumen-global.html" class="bn-item"><span class="bn-icon">📊</span><span class="bn-label">Finanzas</span></a><a href="comidas.html" class="bn-item"><span class="bn-icon">🍽️</span><span class="bn-label">Comidas</span></a><a href="viajes.html" class="bn-item"><span class="bn-icon">✈️</span><span class="bn-label">Viajes</span></a><a href="deudas-tc.html" class="bn-item"><span class="bn-icon">💳</span><span class="bn-label">Deudas</span></a><a href="plantas.html" class="bn-item"><span class="bn-icon">🌿</span><span class="bn-label">Plantas</span></a><a href="wishlist.html" class="bn-item"><span class="bn-icon">🛍️</span><span class="bn-label">Lista</span></a></nav>
+<nav class="bottom-nav hidden" id="bottomNav"><a href="Final.html" class="bn-item"><span class="bn-icon">🏠</span><span class="bn-label">Inicio</span></a><a href="resumen-global.html" class="bn-item"><span class="bn-icon">📊</span><span class="bn-label">Finanzas</span></a><a href="comidas.html" class="bn-item"><span class="bn-icon">🍽️</span><span class="bn-label">Comidas</span></a><a href="viajes.html" class="bn-item"><span class="bn-icon">✈️</span><span class="bn-label">Viajes</span></a><a href="deudas-tc.html" class="bn-item"><span class="bn-icon">💳</span><span class="bn-label">Deudas</span></a><a href="plantas.html" class="bn-item"><span class="bn-icon">🌿</span><span class="bn-label">Plantas</span></a><a href="wishlist.html" class="bn-item"><span class="bn-icon">🛍️</span><span class="bn-label">Lista</span></a></nav>
 <script>
 (function startClock() {
   const dias = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
