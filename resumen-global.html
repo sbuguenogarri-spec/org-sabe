@@ -334,7 +334,10 @@
   function monthKey(date) {
     return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0');
   }
-  let selectedMonth = monthKey(new Date());
+  function previousMonthKey(date = new Date()) {
+    return monthKey(new Date(date.getFullYear(), date.getMonth() - 1, 1));
+  }
+  let selectedMonth = previousMonthKey();
   let allMonths = [];
   let visibleMonths = [];
   let allData = {};

@@ -1145,7 +1145,7 @@
         let debts = [];
         let currentUserId = '';
         let currentUserEmail = '';
-        let currentMonth = getCurrentMonthDate();
+        let currentMonth = getPreviousMonthDate();
         let editingCategoryId = null;
         let editingDebtId = null;
         let editingCategoryId_forDebt = null;
@@ -1196,8 +1196,8 @@
             return result;
         }
 
-        function getCurrentMonthDate(baseDate = new Date()) {
-            return new Date(baseDate.getFullYear(), baseDate.getMonth(), 1);
+        function getPreviousMonthDate(baseDate = new Date()) {
+            return new Date(baseDate.getFullYear(), baseDate.getMonth() - 1, 1);
         }
  
         function getMonthYearString(date) {
@@ -1503,7 +1503,7 @@
                                     <span class="stat-value" style="color: ${totalDebtDisplay.color};">${totalDebtDisplay.text}</span>
                                 </div>
                                 <div class="stat">
-                                    <span class="stat-label">Deuda Mes Actual</span>
+                                    <span class="stat-label">Deuda del mes consultado</span>
                                     <span class="stat-value" style="color: ${currentMonthDisplay.color};">${currentMonthDisplay.text}</span>
                                 </div>
                                 <div class="stat">
