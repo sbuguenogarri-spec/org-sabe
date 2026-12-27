@@ -8,6 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Deudas TC - org.BASE</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="ufService.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
     <style>
         * {
@@ -708,6 +709,18 @@
             font-weight: 600;
             min-height: 28px;
         }
+        .uf-rate-notice, .uf-rate-status {
+            display: block;
+            margin-top: 8px;
+            padding: 8px 10px;
+            border-radius: 6px;
+            background: #eff6ff;
+            color: #1d4ed8;
+            font-size: 12px;
+        }
+        .uf-rate-notice[hidden], .uf-rate-status[hidden] { display: none; }
+        .uf-rate-status { margin: 0 0 16px; }
+        .uf-rate-status.error { background: #fef2f2; color: #b91c1c; }
  
         .btn-add-debt {
             padding: 12px 24px;
@@ -966,6 +979,8 @@
     [data-theme=dark] .person-tag { border-color: #2d3748 !important; }
     [data-theme=dark] .circle-btn { background: #1e2a3d !important; border-color: #2d3748 !important; }
     [data-theme=dark] .circle-btn.active { background: #0066cc !important; }
+    [data-theme=dark] .uf-rate-notice,[data-theme=dark] .uf-rate-status { background: #162033 !important; color: #8badd0 !important; }
+    [data-theme=dark] .uf-rate-status.error { background: #3b1d23 !important; color: #fca5a5 !important; }
     [data-theme=dark] .table-input-small { background: #162030 !important; border-color: #2d3748 !important; color: #c9d1d9 !important; }
     [data-theme=dark] .add-dish-row-in-wrapper { background: #162030 !important; border-color: #2d3748 !important; }
     [data-theme=dark] #topMonthNavPlaceholder { background: transparent !important; }
@@ -992,6 +1007,7 @@
                 <p class="page-subtitle" style="margin:0;">Gestiona tus tarjetas de crédito y cuotas pendientes</p>
             </div>
         </div>
+        <div id="ufRateStatus" class="uf-rate-status" role="status" aria-live="polite" hidden></div>
  
         <!-- RESUMEN GLOBAL -->
         <div class="summary-section">
@@ -1075,12 +1091,13 @@
                         <span>$</span>
                     </div>
                 </div>
+                <div id="ufRateNotice" class="uf-rate-notice" hidden>Se usará el valor UF publicado para cada fecha de cuota.</div>
                 <div class="amount-preview" id="amountPreview"></div>
             </div>
  
             <div class="form-group">
                 <label for="debtStartDate">Fecha de Primera Cuota:</label>
-                <input type="date" id="debtStartDate">
+                <input type="date" id="debtStartDate" onchange="if(selectedCurrency==='UF')updateUfPreviewRate()">
             </div>
  
             <div class="form-group">
@@ -1136,10 +1153,20 @@
         let dragAllowed = false;
         let selectedMontoType = 'total';
         let selectedCurrency = 'CLP';
+        let currentUfRate = 0;
  
         // FUNCIONES AUXILIARES
         function formatNumber(num) {
             return Math.round(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        }
+
+        function formatUF(num) {
+            return Number(num).toLocaleString('es-CL', { maximumFractionDigits: 6 });
+        }
+
+        function getUFPerInstallment(debt) {
+            const amount = Number(debt.currency_amount) || 0;
+            return debt.amount_type === 'total' ? amount / Number(debt.num_installments) : amount;
         }
 
         function getDebtDisplay(value, zeroText = '-') {
@@ -1156,6 +1183,16 @@
         function parseLocalDate(str) {
             const [y, m, d] = str.split('-').map(Number);
             return new Date(y, m - 1, d);
+        }
+
+        function localDateString(date = new Date()) {
+            return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+        }
+
+        function addMonthsClamped(date, months) {
+            const result = new Date(date.getFullYear(), date.getMonth() + months, 1);
+            result.setDate(Math.min(date.getDate(), new Date(result.getFullYear(), result.getMonth() + 1, 0).getDate()));
+            return result;
         }
 
         function getPreviousMonthDate(baseDate = new Date()) {
@@ -1216,6 +1253,10 @@
  
         // CARGAR DATOS DE SUPABASE
         async function loadData() {
+            const ufStatus = document.getElementById('ufRateStatus');
+            ufStatus.hidden = true;
+            ufStatus.classList.remove('error');
+            ufStatus.textContent = '';
             const { data: sessionData } = await mySupabase.auth.getSession();
             const userId = sessionData?.session?.user?.id;
             if (!userId) {
@@ -1247,6 +1288,23 @@
                         debt.installments.sort((a, b) => a.month_number - b.month_number);
                     }
                 });
+                try {
+                    const ufResult = await orgSabeUF.refreshInstallments(mySupabase, debts);
+                    const status = document.getElementById('ufRateStatus');
+                    if (ufResult.estimatedInstallments > 0) {
+                        status.textContent = `${ufResult.estimatedInstallments} cuota(s) futura(s) UF se muestran con el valor actual hasta que se publique su valor oficial.`;
+                        status.hidden = false;
+                    } else if (ufResult.updatedInstallments > 0) {
+                        status.textContent = 'Se actualizaron los valores UF publicados.';
+                        status.hidden = false;
+                    }
+                } catch (error) {
+                    console.error('Error actualizando cuotas UF:', error);
+                    const status = document.getElementById('ufRateStatus');
+                    status.textContent = 'No se pudo actualizar la UF; se muestran los últimos valores guardados.';
+                    status.classList.add('error');
+                    status.hidden = false;
+                }
             }
  
             renderAll();
@@ -1671,7 +1729,8 @@
                 row.appendChild(toggleCell);
  
                 const nameCell = document.createElement('td');
-                nameCell.textContent = (debt.total_amount < 0 ? '💰 ' : '') + debt.detail;
+                const ufDescription = debt.currency === 'UF' ? ` (${formatUF(getUFPerInstallment(debt))} UF/cuota)` : '';
+                nameCell.textContent = (debt.total_amount < 0 ? '💰 ' : '') + debt.detail + ufDescription;
                 nameCell.style.fontWeight = '700';
                 nameCell.style.textAlign = 'left';
                 nameCell.style.paddingLeft = '10px';
@@ -1734,6 +1793,7 @@
                             <span class="detail-label">Monto Cuota</span>
                             <span class="detail-value">$${formatNumber(montoCuota)}</span>
                         </div>
+                        ${debt.currency === 'UF' ? `<div class="detail-item"><span class="detail-label">Cuota en UF</span><span class="detail-value">${formatUF(getUFPerInstallment(debt))} UF</span></div>` : ''}
                         <div class="detail-item">
                             <span class="detail-label">Restantes</span>
                             <span class="detail-value">${unpaidCount}</span>
@@ -1779,7 +1839,8 @@
                     row.appendChild(toggleCell);
  
                     const nameCell = document.createElement('td');
-                    nameCell.textContent = '💚 ' + debt.detail;
+                    const ufDescription = debt.currency === 'UF' ? ` (${formatUF(getUFPerInstallment(debt))} UF/cuota)` : '';
+                    nameCell.textContent = '💚 ' + debt.detail + ufDescription;
                     nameCell.style.fontWeight = '700';
                     nameCell.style.textAlign = 'left';
                     nameCell.style.paddingLeft = '10px';
@@ -1832,6 +1893,7 @@
                                 <span class="detail-label">Monto Cuota</span>
                                 <span class="detail-value" style="color:#00aa00;">$${formatNumber(montoCuota)}</span>
                             </div>
+                            ${debt.currency === 'UF' ? `<div class="detail-item"><span class="detail-label">Cuota en UF</span><span class="detail-value">${formatUF(getUFPerInstallment(debt))} UF</span></div>` : ''}
                             <div class="detail-item">
                                 <span class="detail-label">Restantes</span>
                                 <span class="detail-value">${unpaidCount}</span>
@@ -2031,7 +2093,7 @@
             document.getElementById('debtModalTitle').style.color = '#001a4d';
             document.getElementById('debtDetail').value = '';
             document.getElementById('debtAmount').value = '';
-            document.getElementById('debtStartDate').value = new Date().toISOString().split('T')[0];
+            document.getElementById('debtStartDate').value = localDateString();
             document.getElementById('debtInstallments').value = '12';
             document.getElementById('debtValidationError').classList.remove('show');
             selectMontoType('total');
@@ -2055,23 +2117,18 @@
             document.getElementById('debtInstallments').value = debt.num_installments;
             document.getElementById('debtValidationError').classList.remove('show');
  
-            // Restaurar moneda y monto original desde localStorage
-            const savedMeta = JSON.parse(localStorage.getItem(`debt_meta_${debtId}`) || 'null');
-            if (savedMeta && savedMeta.currency) {
-                selectMontoType(savedMeta.montoType || 'total');
-                selectCurrency(savedMeta.currency);
-                document.getElementById('debtAmount').value = savedMeta.originalAmount;
-                if (savedMeta.exchangeRate) {
-                    document.getElementById('exchangeRate').value = savedMeta.exchangeRate;
-                }
-            } else {
-                selectMontoType('total');
-                selectCurrency('CLP');
-                document.getElementById('debtAmount').value = debt.total_amount;
-                document.getElementById('exchangeRate').value = '';
-            }
+            // Preferir los metadatos sincronizados en Supabase; admitir los antiguos datos locales.
+            const savedMeta = orgSabeUF.readLegacyMetadata(debtId);
+            const currency = debt.currency || savedMeta?.currency || 'CLP';
+            const amountType = debt.amount_type || savedMeta?.montoType || 'total';
+            const originalAmount = debt.currency_amount ?? savedMeta?.originalAmount ?? debt.total_amount;
+            selectMontoType(amountType);
+            selectCurrency(currency);
+            document.getElementById('debtAmount').value = originalAmount;
+            document.getElementById('exchangeRate').value = debt.exchange_rate || savedMeta?.exchangeRate || '';
  
             updateAmountPreview();
+            if (currency === 'UF') updateUfPreviewRate();
             document.getElementById('debtModal').classList.add('active');
         }
  
@@ -2090,23 +2147,45 @@
             });
             const group = document.getElementById('exchangeRateGroup');
             const label = document.getElementById('exchangeLabel');
-            if (currency === 'CLP') {
-                group.style.display = 'none';
-            } else {
+            const ufNotice = document.getElementById('ufRateNotice');
+            group.style.display = currency === 'USD' ? 'block' : 'none';
+            ufNotice.hidden = currency !== 'UF';
+            if (currency === 'USD') {
                 group.style.display = 'block';
                 label.textContent = `1 ${currency} =`;
                 const rateInput = document.getElementById('exchangeRate');
-                if (!rateInput.value) {
-                    rateInput.value = currency === 'UF' ? '38000' : '970';
-                }
+                if (!rateInput.value) rateInput.value = '970';
+            } else if (currency === 'UF') {
+                ufNotice.textContent = 'Consultando el valor UF de la fecha de primera cuota...';
+                updateUfPreviewRate();
             }
             updateAmountPreview();
         }
  
+        async function updateUfPreviewRate() {
+            const date = document.getElementById('debtStartDate').value || localDateString();
+            const notice = document.getElementById('ufRateNotice');
+            notice.hidden = false;
+            try {
+                const rate = await orgSabeUF.getRateForDate(date);
+                currentUfRate = rate.value;
+                notice.textContent = rate.estimated
+                    ? `UF estimada con el valor actual: $${formatNumber(rate.value)}. Las cuotas usarán el valor oficial cuando se publique.`
+                    : `UF oficial para ${date}: $${formatNumber(rate.value)}. Cada cuota usará su propio valor diario.`;
+            } catch (error) {
+                currentUfRate = 0;
+                notice.textContent = 'No se pudo consultar el valor UF. Revisa tu conexión antes de guardar.';
+                console.error('Error consultando UF para vista previa:', error);
+            }
+            updateAmountPreview();
+        }
+
         function updateAmountPreview() {
             const amount = parseFloat(document.getElementById('debtAmount').value) || 0;
             const installments = parseInt(document.getElementById('debtInstallments').value) || 0;
-            const rate = selectedCurrency === 'CLP' ? 1 : (parseFloat(document.getElementById('exchangeRate').value) || 0);
+            const rate = selectedCurrency === 'CLP' ? 1 : selectedCurrency === 'UF'
+                ? currentUfRate
+                : (parseFloat(document.getElementById('exchangeRate').value) || 0);
             const preview = document.getElementById('amountPreview');
             if (amount <= 0 || installments <= 0 || rate <= 0) {
                 preview.textContent = '';
@@ -2123,6 +2202,7 @@
                 const currStr = selectedCurrency !== 'CLP' ? ` (${amount} ${selectedCurrency} × $${formatNumber(rate)})` : '';
                 text = `Cuota: $${formatNumber(amountCLP)}${currStr}  →  Total: $${formatNumber(total)}`;
             }
+            if (selectedCurrency === 'UF') text += ' (estimación; cada cuota usa la UF de su fecha)';
             preview.textContent = text;
         }
  
@@ -2142,137 +2222,131 @@
             const rawAmount = parseFloat(document.getElementById('debtAmount').value);
             const startDate = document.getElementById('debtStartDate').value;
             const installments = parseInt(document.getElementById('debtInstallments').value);
-            const rate = selectedCurrency === 'CLP' ? 1 : (parseFloat(document.getElementById('exchangeRate').value) || 0);
+            const rate = selectedCurrency === 'USD' ? (parseFloat(document.getElementById('exchangeRate').value) || 0) : 1;
  
-            if (!detail || !rawAmount || !startDate || !installments || installments < 1) {
+            if (!detail || !Number.isFinite(rawAmount) || rawAmount <= 0 || !startDate || !installments || installments < 1) {
                 showValidationError('Por favor completa todos los campos correctamente');
                 return;
             }
-            if (selectedCurrency !== 'CLP' && rate <= 0) {
+            if (selectedCurrency === 'USD' && rate <= 0) {
                 showValidationError('Ingresa el tipo de cambio en pesos ($)');
                 return;
             }
  
-            // Deshabilitar botón durante guardado
             const saveBtn = document.querySelector('#debtModal .btn-save');
             if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'Guardando...'; }
- 
-            const amountCLP = rawAmount * rate;
-            let totalAmount, perInstallment;
-            if (selectedMontoType === 'total') {
-                totalAmount = amountCLP;
-                perInstallment = amountCLP / installments;
-            } else {
-                perInstallment = amountCLP;
-                totalAmount = amountCLP * installments;
-            }
-            // Cuentas por cobrar se almacenan con monto negativo
-            if (isIncome) { totalAmount = -Math.abs(totalAmount); perInstallment = -Math.abs(perInstallment); }
- 
-            const user = await mySupabase.auth.getUser();
-            if (!user.data.user) {
-                showValidationError('Error: Usuario no autenticado');
-                return;
-            }
- 
-            const userId = user.data.user.id;
- 
-            if (editingDebtId) {
-                // Actualizar deuda
-                const { error: updateError } = await mySupabase
-                    .from('debts')
-                    .update({
-                        detail,
-                        total_amount: totalAmount,
-                        start_date: startDate,
-                        num_installments: installments
-                    })
-                    .eq('id', editingDebtId);
- 
-                if (updateError) {
-                    showValidationError('Error al actualizar: ' + updateError.message);
-                    return;
+            document.getElementById('debtValidationError').classList.remove('show');
+
+            try {
+                const { data: userData, error: authError } = await mySupabase.auth.getUser();
+                if (authError) throw authError;
+                if (!userData.user) throw new Error('Usuario no autenticado');
+
+                const userId = userData.user.id;
+                const existingDebt = editingDebtId ? debts.find(debt => debt.id === editingDebtId) : null;
+                const existingInstallments = existingDebt?.installments || [];
+                if (existingInstallments.slice(installments).some(installment => installment.paid === true)) {
+                    throw new Error('No puedes reducir la cantidad de cuotas por debajo de cuotas ya pagadas.');
                 }
- 
-                // Guardar metadatos de moneda
-                localStorage.setItem(`debt_meta_${editingDebtId}`, JSON.stringify({
+
+                const amountPerInstallment = selectedMontoType === 'total' ? rawAmount / installments : rawAmount;
+                const sign = isIncome ? -1 : 1;
+                const schedule = [];
+                let totalAmount = 0;
+
+                for (let index = 0; index < installments; index++) {
+                    const amountInCurrency = selectedMontoType === 'total' && index === installments - 1
+                        ? rawAmount - amountPerInstallment * (installments - 1)
+                        : amountPerInstallment;
+                    const dueDate = localDateString(addMonthsClamped(parseLocalDate(startDate), index));
+                    let exchangeRate = rate;
+                    let ufEstimate = false;
+                    if (selectedCurrency === 'UF') {
+                        const ufRate = await orgSabeUF.getRateForDate(dueDate);
+                        exchangeRate = ufRate.value;
+                        ufEstimate = ufRate.estimated;
+                    }
+
+                    const pesoAmount = Math.round(amountInCurrency * exchangeRate);
+                    const rowAmount = pesoAmount * sign;
+                    totalAmount += rowAmount;
+                    schedule.push({
+                        month_number: index,
+                        amount: rowAmount,
+                        due_date: dueDate,
+                        amount_uf: selectedCurrency === 'UF' ? amountInCurrency : null,
+                        uf_value: selectedCurrency === 'UF' ? exchangeRate : null,
+                        uf_is_estimate: selectedCurrency === 'UF' ? ufEstimate : false
+                    });
+                }
+
+                const debtValues = {
+                    detail,
+                    total_amount: totalAmount,
+                    start_date: startDate,
+                    num_installments: installments,
                     currency: selectedCurrency,
-                    originalAmount: rawAmount,
-                    exchangeRate: selectedCurrency !== 'CLP' ? rate : null,
-                    montoType: selectedMontoType
-                }));
- 
-                // Recalcular cuotas
-                const debt = debts.find(d => d.id === editingDebtId);
-                if (debt && debt.installments) {
-                    for (let i = 0; i < debt.installments.length; i++) {
-                        const newAmount = i === debt.installments.length - 1
-                            ? totalAmount - (perInstallment * (installments - 1))
-                            : perInstallment;
- 
-                        const { error: instError } = await mySupabase
-                            .from('installments')
-                            .update({ amount: newAmount })
-                            .eq('id', debt.installments[i].id);
- 
-                        if (instError) console.error('Error al actualizar cuota:', instError);
-                    }
-                }
-            } else {
-                // Crear deuda
-                const { data: debtData, error: debtError } = await mySupabase
-                    .from('debts')
-                    .insert([{
-                        user_id: userId,
-                        category_id: editingCategoryId_forDebt,
-                        detail,
-                        total_amount: totalAmount,
-                        start_date: startDate,
-                        num_installments: installments
-                    }])
-                    .select();
- 
-                if (debtData && debtData.length > 0) {
-                    const newDebtId = debtData[0].id;
- 
-                    // Guardar metadatos de moneda
-                    localStorage.setItem(`debt_meta_${newDebtId}`, JSON.stringify({
-                        currency: selectedCurrency,
-                        originalAmount: rawAmount,
-                        exchangeRate: selectedCurrency !== 'CLP' ? rate : null,
-                        montoType: selectedMontoType
-                    }));
- 
-                    const startDateObj = new Date(startDate);
- 
-                    for (let i = 0; i < installments; i++) {
-                        const dueDate = new Date(startDateObj);
-                        dueDate.setMonth(dueDate.getMonth() + i);
- 
-                        const installmentAmount = i === installments - 1
-                            ? totalAmount - (perInstallment * (installments - 1))
-                            : perInstallment;
- 
-                        const { error: instError } = await mySupabase
-                            .from('installments')
-                            .insert([{
-                                debt_id: newDebtId,
-                                month_number: i,
-                                amount: installmentAmount,
-                                due_date: dueDate.toISOString().split('T')[0],
-                                paid: false
-                            }]);
- 
-                        if (instError) {
-                            console.error(`Error al crear cuota ${i + 1}:`, instError);
+                    currency_amount: rawAmount,
+                    amount_type: selectedMontoType,
+                    exchange_rate: selectedCurrency === 'USD' ? rate : null
+                };
+
+                if (existingDebt) {
+                    const newRows = [];
+                    const updateRequests = [];
+                    existingInstallments.forEach((installment, index) => {
+                        if (index >= schedule.length) return;
+                        if (installment.paid === true) {
+                            totalAmount += Number(installment.amount) - schedule[index].amount;
+                            return;
                         }
+                        const values = schedule[index];
+                        updateRequests.push(mySupabase.from('installments').update(values).eq('id', installment.id));
+                    });
+                    for (let index = existingInstallments.length; index < schedule.length; index++) {
+                        newRows.push({ ...schedule[index], debt_id: editingDebtId, paid: false });
+                    }
+                    const extraRows = existingInstallments.slice(schedule.length).filter(installment => installment.paid !== true);
+                    const results = await Promise.all(updateRequests);
+                    const updateError = results.find(result => result.error)?.error;
+                    if (updateError) throw updateError;
+                    if (extraRows.length) {
+                        const { error } = await mySupabase.from('installments').delete().in('id', extraRows.map(row => row.id));
+                        if (error) throw error;
+                    }
+                    if (newRows.length) {
+                        const { error } = await mySupabase.from('installments').insert(newRows);
+                        if (error) throw error;
+                    }
+                    debtValues.total_amount = totalAmount;
+                    const { error } = await mySupabase.from('debts').update(debtValues).eq('id', editingDebtId).eq('user_id', userId);
+                    if (error) throw error;
+                } else {
+                    const { data: debtData, error: debtError } = await mySupabase
+                        .from('debts')
+                        .insert([{ ...debtValues, user_id: userId, category_id: editingCategoryId_forDebt }])
+                        .select()
+                        .single();
+                    if (debtError) throw debtError;
+
+                    const newRows = schedule.map(row => ({ ...row, debt_id: debtData.id, paid: false }));
+                    const { error: installmentError } = await mySupabase.from('installments').insert(newRows);
+                    if (installmentError) {
+                        const { error: rollbackError } = await mySupabase.from('debts').delete().eq('id', debtData.id).eq('user_id', userId);
+                        if (rollbackError) console.error('No se pudo revertir la deuda incompleta:', rollbackError);
+                        throw installmentError;
                     }
                 }
+
+                if (editingDebtId) localStorage.removeItem(`debt_meta_${editingDebtId}`);
+                closeDebtModal();
+                await loadData();
+            } catch (error) {
+                console.error('Error guardando deuda:', error);
+                showValidationError('No se pudo guardar la deuda: ' + (error.message || 'error inesperado'));
+            } finally {
+                if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Guardar'; }
             }
- 
-            closeDebtModal();
-            if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Guardar'; }
-            await loadData();
         }
  
         function showValidationError(message) {
