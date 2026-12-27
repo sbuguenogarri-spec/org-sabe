@@ -876,7 +876,8 @@
                     <div class="card-icon">💳</div>
                     <div class="card-title">Deudas TC</div>
                     <div class="card-content" id="deudas-content">
-                        <span class="sk sk-line"></span><span class="sk sk-line sk-short"></span><span class="sk sk-line"></span>
+                        <strong>Pagos y cuotas</strong><br>
+                        Consulta tus compromisos pendientes.
                     </div>
                 </div>
 
@@ -885,7 +886,8 @@
                     <div class="card-icon">🍽️</div>
                     <div class="card-title">Comidas/Salidas</div>
                     <div class="card-content" id="comidas-content">
-                        <span class="sk sk-line"></span><span class="sk sk-line sk-short"></span><span class="sk sk-line"></span>
+                        <strong>Gastos de comidas</strong><br>
+                        Revisa tus registros y totales.
                     </div>
                 </div>
 
@@ -894,7 +896,8 @@
                     <div class="card-icon">🌿</div>
                     <div class="card-title">Plantas</div>
                     <div class="card-content" id="plantas-content">
-                        <span class="sk sk-line"></span><span class="sk sk-line sk-short"></span><span class="sk sk-line"></span>
+                        <strong>Cuidado de tus plantas</strong><br>
+                        Revisa los riegos pendientes.
                     </div>
                 </div>
 
@@ -903,7 +906,8 @@
                     <div class="card-icon">✈️</div>
                     <div class="card-title">Viajes</div>
                     <div class="card-content" id="viajes-content">
-                        <span class="sk sk-line"></span><span class="sk sk-line sk-short"></span><span class="sk sk-line"></span>
+                        <strong>Gastos de viajes</strong><br>
+                        Consulta saldos y pagos compartidos.
                     </div>
                 </div>
 
@@ -1361,6 +1365,24 @@
             element.setAttribute('role', 'alert');
         }
 
+        function setDashboardCardContent(elementId, content) {
+            const element = document.getElementById(elementId);
+            if (!element) return;
+            clearDashboardCardError(elementId);
+            element.innerHTML = content;
+        }
+
+        function withDashboardTimeout(elementId, loadingPromise) {
+            let timeoutId;
+            const timeout = new Promise(resolve => {
+                timeoutId = setTimeout(() => {
+                    showDashboardCardError(elementId, 'Está tardando más de lo esperado. Recarga para intentarlo de nuevo.');
+                    resolve();
+                }, 10000);
+            });
+            return Promise.race([loadingPromise, timeout]).finally(() => clearTimeout(timeoutId));
+        }
+
         async function loadDashboardData(user) {
             try {
                 if (!user) {
@@ -1370,10 +1392,10 @@
                 }
                 if (!user?.id) throw new Error('No hay una sesión activa');
                 await Promise.all([
-                    loadComidas(user),
-                    loadDeudas(user),
-                    loadViajes(user),
-                    loadPlantasDashboard(user)
+                    withDashboardTimeout('comidas-content', loadComidas(user)),
+                    withDashboardTimeout('deudas-content', loadDeudas(user)),
+                    withDashboardTimeout('viajes-content', loadViajes(user)),
+                    withDashboardTimeout('plantas-content', loadPlantasDashboard(user))
                 ]);
                 loadCalendarEvents();
             } catch (error) {
@@ -1407,7 +1429,7 @@
                 if (tripsError) throw tripsError;
 
                 if (!trips || trips.length === 0) {
-                    document.getElementById('viajes-content').innerHTML = '<strong>Lo que debo:</strong> $0<br><strong>Total viajes:</strong> $0<br><small style="color: #999;">0 viajes</small>';
+                    setDashboardCardContent('viajes-content', '<strong>Lo que debo:</strong> $0<br><strong>Total viajes:</strong> $0<br><small style="color: #999;">0 viajes</small>');
                     return;
                 }
 
@@ -1473,12 +1495,12 @@
                 const balanceLabel = totalMiBalance < -0.01 ? 'Lo que debo:' :
                                      totalMiBalance > 0.01  ? 'Me deben:'    : 'Saldo:';
 
-                document.getElementById('viajes-content').innerHTML = `
+                setDashboardCardContent('viajes-content', `
                     <strong>${balanceLabel}</strong> $${formatNumber(Math.abs(totalMiBalance))}<br>
                     <strong>Total viajes:</strong> $${formatNumber(totalGastadoViajes)}<br>
                     <small style="color: #999;">${trips.length} ${trips.length === 1 ? 'viaje' : 'viajes'}</small>
                     ${invalidTripExpenses ? `<br><small class="card-error">${invalidTripExpenses} gasto(s) tienen un monto no válido y no se sumaron.</small>` : ''}
-                `;
+                `);
             } catch (e) {
                 console.error('Error cargando viajes:', e);
                 showDashboardCardError('viajes-content', 'No se pudieron cargar los viajes. Recarga la página para intentarlo de nuevo.');
@@ -1497,8 +1519,7 @@
                 if (error) throw error;
 
                 if (!plantas || plantas.length === 0) {
-                    document.getElementById('plantas-content').innerHTML =
-                        '<strong>Total:</strong> 0 plantas<br><small style="color:#999;">Agrega tu primera planta</small>';
+                    setDashboardCardContent('plantas-content', '<strong>Total:</strong> 0 plantas<br><small style="color:#999;">Agrega tu primera planta</small>');
                     return;
                 }
 
@@ -1515,7 +1536,7 @@
                 } else {
                     html += `<small style="color:#28a745;">✅ Todas regadas</small>`;
                 }
-                document.getElementById('plantas-content').innerHTML = html;
+                setDashboardCardContent('plantas-content', html);
             } catch (e) {
                 console.error('Error cargando plantas en dashboard:', e);
                 showDashboardCardError('plantas-content', 'No se pudieron cargar las plantas. Recarga la página para intentarlo de nuevo.');
@@ -1535,7 +1556,7 @@
                 if (error) throw error;
 
                 if (!meals || meals.length === 0) {
-                    document.getElementById('comidas-content').innerHTML = '<strong>Gasto Total:</strong> $0<br><small style="color: #999;">0 transacciones</small>';
+                    setDashboardCardContent('comidas-content', '<strong>Gasto Total:</strong> $0<br><small style="color: #999;">0 transacciones</small>');
                     return;
                 }
 
@@ -1569,12 +1590,12 @@
                     }
                 });
 
-                document.getElementById('comidas-content').innerHTML = `
+                setDashboardCardContent('comidas-content', `
                     <strong>Lo que gasté:</strong> $${formatNumber(miGasto)}<br>
                     <strong>Total comidas:</strong> $${formatNumber(totalGastado)}<br>
                     <small style="color: #999;">${meals.length} transacciones</small>
                     ${mealsWithInvalidAmounts ? `<br><small class="card-error">${mealsWithInvalidAmounts} registro(s) contienen datos que no se pudieron sumar.</small>` : ''}
-                `;
+                `);
             } catch (e) {
                 console.error('Error cargando comidas:', e);
                 showDashboardCardError('comidas-content', 'No se pudieron cargar las comidas. Recarga la página para intentarlo de nuevo.');
@@ -1593,7 +1614,7 @@
                 if (debtError) throw debtError;
 
                 if (!debts || debts.length === 0) {
-                    document.getElementById('deudas-content').innerHTML = '<strong>Estado:</strong> Sin deudas activas<br><small style="color: #999;">¡Felicidades!</small>';
+                    setDashboardCardContent('deudas-content', '<strong>Estado:</strong> Sin deudas activas<br><small style="color: #999;">¡Felicidades!</small>');
                     return;
                 }
 
@@ -1633,11 +1654,11 @@
                     return sum + (Number.isFinite(amount) ? amount : 0);
                 }, 0);
 
-                document.getElementById('deudas-content').innerHTML = `
+                setDashboardCardContent('deudas-content', `
                     <strong>A pagar este mes:</strong> $${formatNumber(totalMes)}<br>
                     <strong>Total Adeudado:</strong> $${formatNumber(totalDeudas)}<br>
                     <small style="color: #999;">${numCategorias} categoría${numCategorias !== 1 ? 's' : ''}</small>
-                `;
+                `);
             } catch (e) {
                 console.error('Error cargando deudas:', e);
                 showDashboardCardError('deudas-content', 'No se pudieron cargar las deudas. Recarga la página para intentarlo de nuevo.');
