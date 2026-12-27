@@ -293,6 +293,10 @@
             line-height: 1.6;
         }
 
+        .card-error {
+            color: #b91c1c;
+        }
+
         /* COLORES PARA CADA TARJETA */
         .card-resumen {
             border-top-color: #ff0000;
@@ -338,6 +342,7 @@
         [data-theme=dark] .gcal-event { border-bottom-color:#2d3748; }
         [data-theme=dark] .gcal-name { color:#c9d1d9; }
         [data-theme=dark] .gcal-link-btn { background:#1e2a3d; border-color:#2d3748; }
+        [data-theme=dark] .card-error { color:#fca5a5; }
 
         .logout-btn {
             padding: 12px 30px;
@@ -743,8 +748,10 @@
         const sbUrl = 'https://vfqjcyecqecfrevmnivy.supabase.co';
         const sbKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZmcWpjeWVjcWVjZnJldm1uaXZ5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI5NTc3NTQsImV4cCI6MjA5ODUzMzc1NH0.dNdouTXa3p1ctM6IdJXm0U_bqopEFAh5NoJCeYNDdzk';
         const mySupabase = supabase.createClient(sbUrl, sbKey);
+        let dashboardUserId = null;
 
         function showLogin() {
+            dashboardUserId = null;
             document.getElementById('loginSection').style.display = 'flex';
             document.getElementById('dashboardSection').style.display = 'none';
             document.getElementById('navbar').style.display = 'none';
@@ -755,19 +762,35 @@
             document.getElementById('dashboardSection').style.display = 'block';
             document.getElementById('navbar').style.display = 'flex';
 
-            // Obtener nombre real desde metadata
-            let displayName = email.split('@')[0];
-            let inicial = email.charAt(0).toUpperCase();
+            let currentUser = user;
             try {
-                const u = user || (await mySupabase.auth.getUser()).data.user;
-                const meta = u?.user_metadata || {};
-                const fullName = meta.full_name || ((meta.nombre || '') + ' ' + (meta.apellido || '')).trim();
-                if (fullName) { displayName = fullName; inicial = fullName.charAt(0).toUpperCase(); }
-            } catch(e) {}
+                if (!currentUser) {
+                    const { data, error } = await mySupabase.auth.getUser();
+                    if (error) throw error;
+                    currentUser = data.user;
+                }
+            } catch (error) {
+                console.error('Error obteniendo el usuario:', error);
+                showLogin();
+                return;
+            }
+            if (!currentUser) {
+                showLogin();
+                return;
+            }
+
+            const userEmail = email || currentUser.email || '';
+            const meta = currentUser.user_metadata || {};
+            const fullName = meta.full_name || ((meta.nombre || '') + ' ' + (meta.apellido || '')).trim();
+            const displayName = fullName || userEmail.split('@')[0];
+            const inicial = displayName.charAt(0).toUpperCase();
 
             document.getElementById('profileIcon').textContent = inicial;
             document.getElementById('welcomeText').textContent = `¡Bienvenido, ${displayName}!`;
-            loadDashboardData();
+            if (dashboardUserId !== currentUser.id) {
+                dashboardUserId = currentUser.id;
+                await loadDashboardData(currentUser);
+            }
         }
 
         async function openProfileModal() {
@@ -813,12 +836,19 @@
         }
 
         // VERIFICAR SESIÓN AL CARGAR
-        mySupabase.auth.getSession().then(({ data }) => {
+        mySupabase.auth.getSession().then(({ data, error }) => {
+            if (error) throw error;
             if (data.session) {
                 showDashboard(data.session.user.email, data.session.user);
             } else {
                 showLogin();
             }
+        }).catch(error => {
+            console.error('Error verificando la sesión:', error);
+            showLogin();
+            const errorDiv = document.getElementById('login-error');
+            errorDiv.textContent = 'No se pudo verificar la sesión. Recarga la página e inténtalo nuevamente.';
+            errorDiv.style.display = 'block';
         });
 
         // NAVEGACIÓN ENTRE PANELES
@@ -906,7 +936,7 @@
                     errorDiv.textContent = msg;
                     errorDiv.style.display = 'block';
                 } else {
-                    showDashboard(data.user.email);
+                    showDashboard(data.user.email, data.user);
                     document.getElementById('loginForm').reset();
                 }
             } catch (err) {
@@ -956,11 +986,6 @@
             console.log("Navegando a:", section);
             // Aquí se pueden agregar cambios dinámicos según la sección
         }
-
-        let comidasMiGasto = 0;
-        let comidasTotal = 0;
-        let viajesMiGasto = 0;
-        let viajesTotal = 0;
 
         // ── GOOGLE CALENDAR ──────────────────────────────────────
         // ⚠️ Reemplaza este valor con tu Client ID de Google Cloud Console
@@ -1045,12 +1070,49 @@
             '</button>';
         }
 
+        function renderCalendarEvents(events, element) {
+          element.replaceChildren();
+          if (!events.length) {
+            const emptyMessage = document.createElement('small');
+            emptyMessage.style.color = '#999';
+            emptyMessage.textContent = 'No hay eventos próximos — ¡todo libre! 🎉';
+            element.appendChild(emptyMessage);
+            return;
+          }
+
+          events.forEach(ev => {
+            const event = document.createElement('div');
+            event.className = 'gcal-event';
+            const dot = document.createElement('div');
+            dot.className = 'gcal-dot';
+            dot.style.background = _gcalEventColor(ev);
+            const details = document.createElement('div');
+            const name = document.createElement('div');
+            name.className = 'gcal-name';
+            name.textContent = ev.summary || '(Sin título)';
+            const date = document.createElement('div');
+            date.className = 'gcal-date';
+            date.textContent = _gcalFormatDate(ev.start?.dateTime || ev.start?.date || '');
+            details.append(name, date);
+            event.append(dot, details);
+            element.appendChild(event);
+          });
+
+          const disconnectButton = document.createElement('button');
+          disconnectButton.className = 'gcal-disconnect';
+          disconnectButton.textContent = 'Desconectar';
+          disconnectButton.addEventListener('click', disconnectGoogleCalendar);
+          element.appendChild(disconnectButton);
+        }
+
         async function loadCalendarEvents() {
+          const el = document.getElementById('calendario-content');
+          if (!el) return;
           const token = localStorage.getItem('gcal_token');
           const exp   = parseInt(localStorage.getItem('gcal_token_exp') || '0');
           if (!token || Date.now() > exp) { _showGCalConnect(); return; }
 
-          document.getElementById('calendario-content').innerHTML =
+          el.innerHTML =
             '<span class="sk sk-line"></span><span class="sk sk-line sk-short"></span><span class="sk sk-line"></span>';
 
           try {
@@ -1061,25 +1123,10 @@
             );
             if (!res.ok) { localStorage.removeItem('gcal_token'); _showGCalConnect(); return; }
             const data = await res.json();
-            const events = data.items || [];
-            const el = document.getElementById('calendario-content');
-            if (!el) return;
-            if (!events.length) {
-              el.innerHTML = '<small style="color:#999;">No hay eventos próximos — ¡todo libre! 🎉</small>';
-              return;
-            }
-            el.innerHTML = events.map(ev => {
-              const color = _gcalEventColor(ev);
-              const dt    = ev.start?.dateTime || ev.start?.date || '';
-              return '<div class="gcal-event">' +
-                '<div class="gcal-dot" style="background:' + color + '"></div>' +
-                '<div><div class="gcal-name">' + (ev.summary || '(Sin título)') + '</div>' +
-                '<div class="gcal-date">' + _gcalFormatDate(dt) + '</div></div>' +
-                '</div>';
-            }).join('') +
-            '<button class="gcal-disconnect" onclick="disconnectGoogleCalendar()">Desconectar</button>';
+            renderCalendarEvents(Array.isArray(data.items) ? data.items : [], el);
           } catch(e) {
-            _showGCalConnect();
+            console.error('Error cargando Google Calendar:', e);
+            el.textContent = 'No se pudieron cargar los eventos del calendario.';
           }
         }
 
@@ -1091,52 +1138,48 @@
             return Math.round(n).toLocaleString('es-CL');
         }
 
-        function calculateTotals() {
-            try {
-                const comidasChecked = document.getElementById('comidas-checkbox').checked;
-                const viajesChecked = document.getElementById('viajes-checkbox').checked;
-
-                localStorage.setItem('comidasChecked', comidasChecked);
-                localStorage.setItem('viajesChecked', viajesChecked);
-                localStorage.setItem('comidasMiGasto', comidasMiGasto);
-                localStorage.setItem('comidasTotal', comidasTotal);
-                localStorage.setItem('viajesMiGasto', viajesMiGasto);
-                localStorage.setItem('viajesTotal', viajesTotal);
-
-                let total = 0;
-                if (comidasChecked) {
-                    total += comidasMiGasto;
-                }
-                if (viajesChecked) {
-                    total += viajesMiGasto;
-                }
-                // Aquí puedes actualizar un elemento en el DOM que muestre el total
-                console.log("Total seleccionado:", total);
-            } catch (e) {
-                console.error("Error saving to localStorage:", e);
-            }
+        function clearDashboardCardError(elementId) {
+            const element = document.getElementById(elementId);
+            if (!element) return;
+            element.classList.remove('card-error');
+            element.removeAttribute('role');
         }
 
-        // CARGAR DATOS AL MOSTRAR DASHBOARD
-        async function loadDashboardData() {
-            // Una sola llamada de auth compartida entre las 4 funciones
-            const { data: { user } } = await mySupabase.auth.getUser();
-            if (!user) return;
-            await Promise.all([
-                loadComidas(user),
-                loadDeudas(user),
-                loadViajes(user),
-                loadPlantasDashboard(user)
-            ]);
-            calculateTotals();
-            loadCalendarEvents(); // independiente de Supabase auth
+        function showDashboardCardError(elementId, message) {
+            const element = document.getElementById(elementId);
+            if (!element) return;
+            element.textContent = message;
+            element.classList.add('card-error');
+            element.setAttribute('role', 'alert');
+        }
+
+        async function loadDashboardData(user) {
+            try {
+                if (!user) {
+                    const { data, error } = await mySupabase.auth.getUser();
+                    if (error) throw error;
+                    user = data.user;
+                }
+                if (!user?.id) throw new Error('No hay una sesión activa');
+                await Promise.all([
+                    loadComidas(user),
+                    loadDeudas(user),
+                    loadViajes(user),
+                    loadPlantasDashboard(user)
+                ]);
+                loadCalendarEvents();
+            } catch (error) {
+                console.error('Error cargando el dashboard:', error);
+                ['comidas-content', 'deudas-content', 'viajes-content', 'plantas-content']
+                    .forEach(id => showDashboardCardError(id, 'No se pudieron cargar los datos. Recarga la página para intentarlo de nuevo.'));
+            }
         }
 
         // ESCUCHAR CAMBIOS DE AUTENTICACIÓN
         mySupabase.auth.onAuthStateChange((event, session) => {
             console.log("Estado de autenticación:", event);
             if (event === 'SIGNED_IN' && session) {
-                showDashboard(session.user.email);
+                showDashboard(session.user.email, session.user);
             } else if (event === 'SIGNED_OUT') {
                 showLogin();
             }
@@ -1144,19 +1187,16 @@
 
         // FUNCIONES PARA CARGAR DATOS DE TARJETAS
         async function loadViajes(user) {
+            clearDashboardCardError('viajes-content');
             try {
-                if (!user) { const r = await mySupabase.auth.getUser(); user = r.data.user; }
-                if (!user) return;
+                if (!user?.id) throw new Error('No hay una sesión activa');
 
                 const { data: trips, error: tripsError } = await mySupabase
                     .from('trips')
                     .select('id, name, my_participant_name, expenses, trip_participants(name)')
                     .eq('user_id', user.id);
 
-                if (tripsError) {
-                    console.error('Error fetching trips:', tripsError);
-                    return;
-                }
+                if (tripsError) throw tripsError;
 
                 if (!trips || trips.length === 0) {
                     document.getElementById('viajes-content').innerHTML = '<strong>Lo que debo:</strong> $0<br><strong>Total viajes:</strong> $0<br><small style="color: #999;">0 viajes</small>';
@@ -1165,44 +1205,50 @@
 
                 let totalMiBalance = 0;
                 let totalGastadoViajes = 0;
+                let invalidTripExpenses = 0;
 
                 for (const trip of trips) {
-                    const expenses = trip.expenses || [];
+                    const expenses = Array.isArray(trip.expenses) ? trip.expenses : [];
+                    if (trip.expenses != null && !Array.isArray(trip.expenses)) invalidTripExpenses++;
                     const myName = trip.my_participant_name;
-                    if (!expenses.length || !myName) continue;
-
-                    // Inicializar balances con los participantes del viaje
-                    const personBalances = {};
-                    (trip.trip_participants || []).forEach(p => {
-                        personBalances[p.name] = { paid: 0, owes: 0 };
+                    const personBalances = Object.create(null);
+                    (Array.isArray(trip.trip_participants) ? trip.trip_participants : []).forEach(participant => {
+                        if (participant?.name) personBalances[participant.name] = { paid: 0, owes: 0 };
                     });
 
                     expenses.forEach(expense => {
-                        const installments = expense.installments || 1;
-                        const perPersonPerInstallment = (expense.total / installments) / (expense.participants || []).length;
+                        const total = expense?.total === null || expense?.total === undefined || expense.total === ''
+                            ? NaN
+                            : Number(expense.total);
+                        if (!Number.isFinite(total)) {
+                            invalidTripExpenses++;
+                            return;
+                        }
+                        totalGastadoViajes += total;
 
-                        totalGastadoViajes += expense.total;
-
+                        if (!myName) return;
+                        const participants = Array.isArray(expense.participants) ? expense.participants : [];
+                        const installmentCount = Number(expense.installments);
+                        const installments = Number.isInteger(installmentCount) && installmentCount > 0 ? installmentCount : 1;
+                        const perPersonPerInstallment = participants.length ? total / installments / participants.length : 0;
                         const paidByName = expense.paidByName || '';
-                        if (personBalances[paidByName] !== undefined) {
-                            personBalances[paidByName].paid += expense.total;
+                        if (Object.prototype.hasOwnProperty.call(personBalances, paidByName)) {
+                            personBalances[paidByName].paid += total;
                         }
 
                         for (let i = 0; i < installments; i++) {
-                            (expense.participants || []).forEach(participantName => {
-                                const payment = expense.installmentPayments &&
-                                    expense.installmentPayments[i] &&
-                                    expense.installmentPayments[i].find(pm => pm.participantId === participantName);
+                            participants.forEach(participantName => {
+                                const payments = Array.isArray(expense.installmentPayments?.[i]) ? expense.installmentPayments[i] : [];
+                                const payment = payments.find(item => item.participantId === participantName);
 
                                 let cuotaAmount = perPersonPerInstallment;
-                                if (expense.customCuotaAmounts &&
-                                    expense.customCuotaAmounts[participantName] &&
-                                    expense.customCuotaAmounts[participantName][i] !== undefined) {
-                                    cuotaAmount = expense.customCuotaAmounts[participantName][i];
+                                const customAmount = expense.customCuotaAmounts?.[participantName]?.[i];
+                                if (customAmount !== undefined && Number.isFinite(Number(customAmount))) {
+                                    cuotaAmount = Number(customAmount);
                                 }
 
                                 if (!payment || !payment.paid) {
-                                    if (personBalances[participantName] !== undefined) {
+                                    if (Object.prototype.hasOwnProperty.call(personBalances, participantName)) {
                                         personBalances[participantName].owes += cuotaAmount;
                                     }
                                 }
@@ -1210,15 +1256,11 @@
                         }
                     });
 
-                    if (personBalances[myName] !== undefined) {
+                    if (Object.prototype.hasOwnProperty.call(personBalances, myName)) {
                         // balance negativo = debo dinero; positivo = me deben
                         totalMiBalance += personBalances[myName].paid - personBalances[myName].owes;
                     }
                 }
-
-                // totalMiBalance negativo significa deuda neta
-                viajesMiGasto = Math.abs(Math.min(0, totalMiBalance));
-                viajesTotal = totalGastadoViajes;
 
                 const balanceLabel = totalMiBalance < -0.01 ? 'Lo que debo:' :
                                      totalMiBalance > 0.01  ? 'Me deben:'    : 'Saldo:';
@@ -1227,22 +1269,24 @@
                     <strong>${balanceLabel}</strong> $${formatNumber(Math.abs(totalMiBalance))}<br>
                     <strong>Total viajes:</strong> $${formatNumber(totalGastadoViajes)}<br>
                     <small style="color: #999;">${trips.length} ${trips.length === 1 ? 'viaje' : 'viajes'}</small>
+                    ${invalidTripExpenses ? `<br><small class="card-error">${invalidTripExpenses} gasto(s) tienen un monto no válido y no se sumaron.</small>` : ''}
                 `;
             } catch (e) {
                 console.error('Error cargando viajes:', e);
-                document.getElementById('viajes-content').innerHTML = '<strong>Error al cargar viajes</strong>';
+                showDashboardCardError('viajes-content', 'No se pudieron cargar los viajes. Recarga la página para intentarlo de nuevo.');
             }
         }
 
         async function loadPlantasDashboard(user) {
+            clearDashboardCardError('plantas-content');
             try {
-                if (!user) { const r = await mySupabase.auth.getUser(); user = r.data.user; }
-                if (!user) return;
+                if (!user?.id) throw new Error('No hay una sesión activa');
 
-                const { data: plantas } = await mySupabase
+                const { data: plantas, error } = await mySupabase
                     .from('plantas')
                     .select('frecuencia_riego, ultima_fecha_riego')
                     .eq('user_id', user.id);
+                if (error) throw error;
 
                 if (!plantas || plantas.length === 0) {
                     document.getElementById('plantas-content').innerHTML =
@@ -1266,19 +1310,21 @@
                 document.getElementById('plantas-content').innerHTML = html;
             } catch (e) {
                 console.error('Error cargando plantas en dashboard:', e);
+                showDashboardCardError('plantas-content', 'No se pudieron cargar las plantas. Recarga la página para intentarlo de nuevo.');
             }
         }
 
         async function loadComidas(user) {
+            clearDashboardCardError('comidas-content');
             try {
-                if (!user) { const r = await mySupabase.auth.getUser(); user = r.data.user; }
-                if (!user?.id) return;
+                if (!user?.id) throw new Error('No hay una sesión activa');
 
-                const { data: meals } = await mySupabase
+                const { data: meals, error } = await mySupabase
                     .from('meals')
-                    .select('*')
+                    .select('data')
                     .eq('user_id', user.id)
                     .order('created_at', { ascending: false });
+                if (error) throw error;
 
                 if (!meals || meals.length === 0) {
                     document.getElementById('comidas-content').innerHTML = '<strong>Gasto Total:</strong> $0<br><small style="color: #999;">0 transacciones</small>';
@@ -1287,69 +1333,97 @@
 
                 let totalGastado = 0;
                 let miGasto = 0;  // Lo que gasté "yo"
+                let mealsWithInvalidAmounts = 0;
 
                 meals.forEach(meal => {
                     try {
-                        const data = JSON.parse(meal.data);
-                        const mealTotal = Object.values(data.personTotals || {}).reduce((a, b) => a + b, 0);
-                        totalGastado += mealTotal;
+                        const data = typeof meal.data === 'string' ? JSON.parse(meal.data) : meal.data;
+                        if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Datos de comida inválidos');
+                        const hasPersonTotals = data.personTotals && typeof data.personTotals === 'object' && !Array.isArray(data.personTotals);
+                        const personTotals = hasPersonTotals
+                            ? data.personTotals
+                            : {};
+                        const amounts = Object.values(personTotals).map(amount =>
+                            amount === null || amount === undefined || amount === '' ? NaN : Number(amount)
+                        );
+                        let hasInvalidAmount = !hasPersonTotals || amounts.some(amount => !Number.isFinite(amount));
+                        totalGastado += amounts.reduce((sum, amount) => sum + (Number.isFinite(amount) ? amount : 0), 0);
 
-                        // Sumar lo que yo gasté
-                        if (data.me && data.personTotals[data.me]) {
-                            miGasto += data.personTotals[data.me];
+                        const myAmount = data.me ? Number(personTotals[data.me]) : 0;
+                        if (data.me && personTotals[data.me] !== undefined) {
+                            if (Number.isFinite(myAmount)) miGasto += myAmount;
+                            else hasInvalidAmount = true;
                         }
+                        if (hasInvalidAmount) mealsWithInvalidAmounts++;
                     } catch (e) {
-                        console.error('Error parseando meal:', e);
+                        mealsWithInvalidAmounts++;
+                        console.error('Error leyendo comida del dashboard:', e);
                     }
                 });
-
-                comidasMiGasto = miGasto;
-                comidasTotal = totalGastado;
 
                 document.getElementById('comidas-content').innerHTML = `
                     <strong>Lo que gasté:</strong> $${formatNumber(miGasto)}<br>
                     <strong>Total comidas:</strong> $${formatNumber(totalGastado)}<br>
                     <small style="color: #999;">${meals.length} transacciones</small>
+                    ${mealsWithInvalidAmounts ? `<br><small class="card-error">${mealsWithInvalidAmounts} registro(s) contienen datos que no se pudieron sumar.</small>` : ''}
                 `;
             } catch (e) {
                 console.error('Error cargando comidas:', e);
+                showDashboardCardError('comidas-content', 'No se pudieron cargar las comidas. Recarga la página para intentarlo de nuevo.');
             }
         }
 
         async function loadDeudas(user) {
+            clearDashboardCardError('deudas-content');
             try {
-                if (!user) { const r = await mySupabase.auth.getUser(); user = r.data.user; }
-                if (!user?.id) return;
+                if (!user?.id) throw new Error('No hay una sesión activa');
 
-                // Ambas queries en paralelo
-                const [{ data: debts }, { data: installments }] = await Promise.all([
-                    mySupabase.from('debts').select('*').eq('user_id', user.id),
-                    mySupabase.from('installments').select('*')
-                ]);
+                const { data: debts, error: debtError } = await mySupabase
+                    .from('debts')
+                    .select('id, category_id, start_date, num_installments, total_amount')
+                    .eq('user_id', user.id);
+                if (debtError) throw debtError;
 
                 if (!debts || debts.length === 0) {
                     document.getElementById('deudas-content').innerHTML = '<strong>Estado:</strong> Sin deudas activas<br><small style="color: #999;">¡Felicidades!</small>';
                     return;
                 }
 
+                const { data: installments, error: installmentsError } = await mySupabase
+                    .from('installments')
+                    .select('debt_id, month_number, amount, paid')
+                    .in('debt_id', debts.map(debt => debt.id));
+                if (installmentsError) throw installmentsError;
+
                 // Total del mes actual — misma lógica que resumen-global.html
                 const now = new Date();
                 let totalMes = 0;
                 const categoryIds = new Set();
+                const installmentsByDebt = new Map();
+                (installments || []).forEach(installment => {
+                    if (!installmentsByDebt.has(installment.debt_id)) installmentsByDebt.set(installment.debt_id, []);
+                    installmentsByDebt.get(installment.debt_id).push(installment);
+                });
 
                 debts.forEach(debt => {
                     if (debt.category_id) categoryIds.add(debt.category_id);
                     const start = new Date(debt.start_date + 'T00:00:00'); // local time para evitar desfase UTC
                     const diffMonths = (now.getFullYear() - start.getFullYear()) * 12 + (now.getMonth() - start.getMonth());
                     if (diffMonths >= 0 && diffMonths < debt.num_installments) {
-                        const inst = (installments || []).find(i => i.debt_id === debt.id && i.month_number === diffMonths);
+                        const inst = (installmentsByDebt.get(debt.id) || []).find(i => Number(i.month_number) === diffMonths);
                         // Si no hay cuota registrada para ese mes, suma $0 (igual que resumen-global)
-                        if (inst && inst.paid !== true) totalMes += parseFloat(inst.amount || 0);
+                        if (inst && inst.paid !== true) {
+                            const amount = Number(inst.amount);
+                            if (Number.isFinite(amount)) totalMes += amount;
+                        }
                     }
                 });
 
                 const numCategorias = categoryIds.size || debts.length;
-                const totalDeudas = debts.reduce((sum, d) => sum + parseFloat(d.total_amount || 0), 0);
+                const totalDeudas = debts.reduce((sum, debt) => {
+                    const amount = Number(debt.total_amount);
+                    return sum + (Number.isFinite(amount) ? amount : 0);
+                }, 0);
 
                 document.getElementById('deudas-content').innerHTML = `
                     <strong>A pagar este mes:</strong> $${formatNumber(totalMes)}<br>
@@ -1358,6 +1432,7 @@
                 `;
             } catch (e) {
                 console.error('Error cargando deudas:', e);
+                showDashboardCardError('deudas-content', 'No se pudieron cargar las deudas. Recarga la página para intentarlo de nuevo.');
             }
         }
     </script>
